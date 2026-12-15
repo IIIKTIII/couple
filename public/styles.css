@@ -275,7 +275,112 @@ button {
 .header-actions {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.anniv-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 13px;
+  border-radius: 999px;
+  border: 1px solid rgba(227, 139, 157, 0.42);
+  background: var(--rose-light);
+  color: var(--rose-deep);
+  font-size: 0.84rem;
+  transition: all 0.2s;
+  white-space: nowrap;
+}
+
+.anniv-btn:hover {
+  background: rgba(227, 139, 157, 0.24);
+  border-color: var(--rose);
+  transform: translateY(-1px);
+}
+
+.anniv-heart {
+  color: var(--rose);
+  font-size: 0.92rem;
+}
+
+.anniv-modal-card {
+  max-width: 440px;
+}
+
+.anniv-modal-body {
+  text-align: center;
+  padding: 26px 24px 24px;
+  gap: 16px;
+}
+
+.anniv-couple-names {
+  font-size: 1.35rem;
+  letter-spacing: 0.08em;
+  color: var(--ink);
+}
+
+.anniv-couple-names span {
+  color: var(--rose);
+  margin: 0 8px;
+}
+
+.anniv-days-box {
+  background: radial-gradient(circle at top, rgba(227, 139, 157, 0.14), var(--surface-warm) 75%);
+  border: 1px solid rgba(227, 139, 157, 0.3);
+  border-radius: var(--radius-md);
+  padding: 22px 16px;
+}
+
+.anniv-days-label {
+  font-size: 0.86rem;
+  color: var(--ink-soft);
+  margin-bottom: 4px;
+}
+
+.anniv-days-num {
+  font-family: 'Playfair Display', serif;
+  font-size: 3.1rem;
+  line-height: 1.1;
+  color: var(--rose-deep);
+  font-weight: 700;
+}
+
+.anniv-days-unit {
+  font-size: 0.95rem;
+  color: var(--rose);
+  margin-left: 6px;
+}
+
+.anniv-sub-meta {
+  margin-top: 8px;
+  font-size: 0.84rem;
+  color: var(--muted);
+}
+
+.anniv-stats-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+}
+
+.anniv-stat {
+  background: var(--surface-warm);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 10px 6px;
+}
+
+.anniv-stat strong {
+  display: block;
+  font-family: 'Playfair Display', serif;
+  font-size: 1.25rem;
+  color: var(--ink);
+}
+
+.anniv-stat span {
+  font-size: 0.74rem;
+  color: var(--muted);
 }
 
 .sync-pill {
@@ -1724,6 +1829,11 @@ button {
     width: 36px;
     height: 36px;
     font-size: 0.96rem;
+  }
+
+  .anniv-btn {
+    padding: 6px 10px;
+    font-size: 0.78rem;
   }
 
   /* Native-style Fixed Bottom Navigation Bar on Phones */

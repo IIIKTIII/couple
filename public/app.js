@@ -1283,6 +1283,64 @@
     showToast('已勾選完成！現在把這趟回憶寫進行程記錄吧 ♥');
   }
 
+  // ==================== ANNIVERSARY MODAL ====================
+  function openAnniversaryModal() {
+    const s = state.settings;
+    const partnerA = s.partnerA || '你';
+    const partnerB = s.partnerB || '我';
+    const visitedCount = state.places.filter((p) => p.status === 'visited').length;
+    const photoCount = state.photos.length;
+    const tripCount = state.trips.length;
+    const doneTodoCount = state.todos.filter((t) => t.done).length;
+
+    let daysHtml = `<div class="anniv-days-num">—</div><div class="anniv-sub-meta">尚未設定交往紀念日</div>`;
+    if (s.anniversary) {
+      const start = new Date(s.anniversary + 'T00:00:00');
+      const now = new Date();
+      const todayMidnight = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+      const days = Math.max(1, Math.floor((todayMidnight - start) / (1000 * 60 * 60 * 24)) + 1);
+
+      // Next anniversary countdown
+      let nextAnniv = new Date(todayMidnight.getFullYear(), start.getMonth(), start.getDate());
+      if (nextAnniv < todayMidnight) {
+        nextAnniv = new Date(todayMidnight.getFullYear() + 1, start.getMonth(), start.getDate());
+      }
+      const nextYearNum = nextAnniv.getFullYear() - start.getFullYear();
+      const daysUntilNext = Math.round((nextAnniv - todayMidnight) / (1000 * 60 * 60 * 24));
+      const countdownText =
+        daysUntilNext === 0
+          ? `🎉 今天就是我們第 ${nextYearNum} 週年紀念日！`
+          : `距離第 ${nextYearNum} 週年還有 ${daysUntilNext} 天`;
+
+      daysHtml = `
+        <div class="anniv-days-label">已經在一起</div>
+        <div><span class="anniv-days-num">${days}</span><span class="anniv-days-unit">天</span></div>
+        <div class="anniv-sub-meta">起點：${escapeHtml(s.anniversary)} · ${countdownText}</div>
+      `;
+    }
+
+    $('#anniversaryModalBody').innerHTML = `
+      <div class="anniv-couple-names">${escapeHtml(partnerA)}<span>♥</span>${escapeHtml(partnerB)}</div>
+      <div class="anniv-days-box">${daysHtml}</div>
+      <div class="anniv-stats-grid">
+        <div class="anniv-stat"><strong>${visitedCount}</strong><span>去過地點</span></div>
+        <div class="anniv-stat"><strong>${tripCount}</strong><span>行程記錄</span></div>
+        <div class="anniv-stat"><strong>${photoCount}</strong><span>回憶照片</span></div>
+        <div class="anniv-stat"><strong>${doneTodoCount}</strong><span>達成願望</span></div>
+      </div>
+      <div class="modal-footer" style="justify-content:center;border-top:none;padding-top:4px;">
+        <button type="button" class="btn btn-secondary btn-sm" id="annivEditSettingsBtn">✏️ 編輯暱稱與紀念日</button>
+      </div>
+    `;
+
+    $('#annivEditSettingsBtn').addEventListener('click', () => {
+      closeModal('anniversaryModal');
+      openSettingsModal();
+    });
+
+    openModal('anniversaryModal');
+  }
+
   // ==================== SETTINGS & BACKUP ====================
   function openSettingsModal() {
     const s = state.settings;
@@ -1370,9 +1428,10 @@
       btn.addEventListener('click', () => setMapMode(btn.dataset.mapMode));
     });
 
-    // Settings
+    // Settings & Anniversary
+    $('#openAnniversaryBtn').addEventListener('click', openAnniversaryModal);
+    $('#brandBtn').addEventListener('click', openAnniversaryModal);
     $('#openSettingsBtn').addEventListener('click', openSettingsModal);
-    $('#brandBtn').addEventListener('click', openSettingsModal);
     $('#settingsForm').addEventListener('submit', handleSettingsSubmit);
     $('#exportDataBtn').addEventListener('click', exportBackup);
     $('#importDataInput').addEventListener('change', (e) => {
