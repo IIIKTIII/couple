@@ -1791,6 +1791,13 @@ button {
     --header-h: 62px;
   }
 
+  /* Critical: disable backdrop-filter on sticky header so fixed bottom nav attaches to viewport, not header */
+  .app-header {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    background: #0e0d10;
+  }
+
   .app-main {
     padding-bottom: calc(74px + env(safe-area-inset-bottom, 0px));
   }
