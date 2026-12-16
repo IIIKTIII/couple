@@ -182,6 +182,7 @@
     }
 
     initCustomVectorMap();
+    initChristmasSnow();
     bindEvents();
     renderAll();
 
@@ -246,6 +247,92 @@
     if (prevAlbumPlace === 'all' || state.places.some((p) => p.id === prevAlbumPlace)) {
       $('#albumPlaceFilter').value = prevAlbumPlace;
     }
+  }
+
+  // ==================== CHRISTMAS SNOWFALL EFFECT ====================
+  const XMAS_STORAGE_KEY = 'couple_memory_xmas_v1';
+  let xmasEnabled = true;
+  let snowAnimId = null;
+
+  function initChristmasSnow() {
+    const canvas = $('#snowCanvas');
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    const saved = localStorage.getItem(XMAS_STORAGE_KEY);
+    xmasEnabled = saved === null ? true : saved === '1';
+
+    let width = 0;
+    let height = 0;
+    let flakes = [];
+
+    const resize = () => {
+      width = canvas.width = window.innerWidth;
+      height = canvas.height = window.innerHeight;
+      const count = width < 768 ? 38 : 65;
+      if (flakes.length !== count) {
+        flakes = Array.from({ length: count }, () => ({
+          x: Math.random() * width,
+          y: Math.random() * height,
+          r: Math.random() * 2.4 + 0.9,
+          vy: Math.random() * 0.75 + 0.35,
+          vx: (Math.random() - 0.5) * 0.35,
+          phase: Math.random() * Math.PI * 2,
+          alpha: Math.random() * 0.55 + 0.25,
+          tint: Math.random() < 0.16 ? '#f0a7b6' : Math.random() < 0.32 ? '#f5d89a' : '#f7f1ee',
+        }));
+      }
+    };
+
+    const draw = () => {
+      if (!xmasEnabled) {
+        snowAnimId = null;
+        ctx.clearRect(0, 0, width, height);
+        return;
+      }
+      if (document.visibilityState === 'visible') {
+        ctx.clearRect(0, 0, width, height);
+        for (const f of flakes) {
+          f.phase += 0.012;
+          f.y += f.vy;
+          f.x += f.vx + Math.sin(f.phase) * 0.35;
+          if (f.y > height + 6) {
+            f.y = -6;
+            f.x = Math.random() * width;
+          }
+          if (f.x > width + 6) f.x = -6;
+          if (f.x < -6) f.x = width + 6;
+
+          ctx.beginPath();
+          ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+          ctx.fillStyle = f.tint;
+          ctx.globalAlpha = f.alpha;
+          ctx.fill();
+        }
+        ctx.globalAlpha = 1;
+      }
+      snowAnimId = requestAnimationFrame(draw);
+    };
+
+    const applyXmasUI = () => {
+      document.body.classList.toggle('xmas-on', xmasEnabled);
+      $('#toggleXmasBtn')?.classList.toggle('active', xmasEnabled);
+      if (xmasEnabled && !snowAnimId) {
+        snowAnimId = requestAnimationFrame(draw);
+      }
+    };
+
+    window.addEventListener('resize', resize);
+    resize();
+    applyXmasUI();
+
+    $('#toggleXmasBtn')?.addEventListener('click', () => {
+      xmasEnabled = !xmasEnabled;
+      localStorage.setItem(XMAS_STORAGE_KEY, xmasEnabled ? '1' : '0');
+      applyXmasUI();
+      showToast(xmasEnabled ? '❄️ 已開啟聖誕飄雪與燈飾' : '已關閉聖誕特效');
+    });
   }
 
   // ==================== TABS ====================
