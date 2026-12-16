@@ -15,7 +15,7 @@
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" />
 
   <!-- App CSS -->
-  <link rel="stylesheet" href="styles.css?v=5" />
+  <link rel="stylesheet" href="styles.css?v=6" />
 </head>
 <body>
   <!-- Top Navigation Header -->
@@ -48,6 +48,11 @@
           <span class="nav-icon">✨</span>
           <span>待辦行程</span>
           <span class="nav-count" id="countTodos">0</span>
+        </button>
+        <button class="nav-btn" data-tab="calendar" role="tab" aria-selected="false">
+          <span class="nav-icon">📅</span>
+          <span>行事曆</span>
+          <span class="nav-count" id="countCalendar">0</span>
         </button>
       </nav>
 
@@ -225,6 +230,64 @@
         </div>
 
         <div id="todoList" class="todo-list"></div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 5: CALENDAR & GOOGLE CALENDAR SYNC ==================== -->
+    <section id="tab-calendar" class="tab-panel">
+      <div class="section-container">
+        <div class="section-header">
+          <div>
+            <h2>共同行事曆</h2>
+            <p class="muted-text">整合行程記錄、待辦約會與 Google 日曆，重要日子不再錯過</p>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button class="btn btn-secondary" id="openGcalSyncBtn">🔄 同步 Google 日曆</button>
+            <button class="btn btn-primary" id="addCalEventBtn">+ 新增行事曆活動</button>
+          </div>
+        </div>
+
+        <div class="calendar-layout">
+          <!-- Left: Month Grid -->
+          <div class="calendar-card">
+            <div class="cal-header">
+              <div class="cal-nav-group">
+                <button type="button" class="cal-nav-btn" id="calPrevMonthBtn" aria-label="上個月">‹</button>
+                <h3 id="calMonthTitle">2026 年 12 月</h3>
+                <button type="button" class="cal-nav-btn" id="calNextMonthBtn" aria-label="下個月">›</button>
+              </div>
+              <button type="button" class="btn btn-secondary btn-sm" id="calTodayBtn">回到今天</button>
+            </div>
+
+            <div class="cal-weekdays">
+              <span>日</span><span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span>
+            </div>
+            <div id="calDaysGrid" class="cal-days-grid">
+              <!-- Dynamically populated -->
+            </div>
+
+            <div class="cal-legend">
+              <span><i class="cal-dot dot-event"></i>情侶活動</span>
+              <span><i class="cal-dot dot-trip"></i>行程記錄</span>
+              <span><i class="cal-dot dot-todo"></i>待辦計畫</span>
+              <span><i class="cal-dot dot-gcal"></i>Google 日曆</span>
+            </div>
+          </div>
+
+          <!-- Right: Selected Day Agenda -->
+          <aside class="cal-agenda-card">
+            <div class="cal-agenda-header">
+              <div>
+                <h3 id="calSelectedDateTitle">今日行程</h3>
+                <p class="muted-text" id="calSelectedDateSub">點選月曆日期查看當日活動</p>
+              </div>
+              <button type="button" class="btn btn-primary btn-sm" id="addEventOnSelectedDayBtn">+ 新增</button>
+            </div>
+            <div id="calAgendaList" class="cal-agenda-list">
+              <!-- Dynamically populated -->
+            </div>
+          </aside>
+        </div>
       </div>
     </section>
   </main>
@@ -553,6 +616,95 @@
     </div>
   </div>
 
+  <!-- Add / Edit Calendar Event Modal -->
+  <div id="calEventModal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 id="calEventModalTitle">新增行事曆活動</h3>
+        <button class="modal-close" data-close-modal="calEventModal">✕</button>
+      </div>
+      <form id="calEventForm" class="modal-body">
+        <input type="hidden" id="calEventId" />
+
+        <div class="form-group">
+          <label for="calEventTitle">活動名稱 *</label>
+          <input type="text" id="calEventTitle" required placeholder="例如：一起吃聖誕大餐、看電影" />
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label for="calEventDate">日期 *</label>
+            <input type="date" id="calEventDate" required />
+          </div>
+          <div class="form-group">
+            <label for="calEventTime">時間（選填，留空為全天）</label>
+            <input type="time" id="calEventTime" />
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="calEventLocation">地點（選填）</label>
+          <input type="text" id="calEventLocation" placeholder="例如：信義威秀、淡水老街" />
+        </div>
+
+        <div class="form-group">
+          <label for="calEventNote">備註</label>
+          <textarea id="calEventNote" rows="3" placeholder="訂位資訊、集合地點或提醒事項..."></textarea>
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" class="btn btn-ghost" data-close-modal="calEventModal">取消</button>
+          <button type="submit" class="btn btn-primary">儲存活動</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Google Calendar Sync & ICS Import Modal -->
+  <div id="gcalSyncModal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3>🔄 同步與匯入 Google 日曆</h3>
+        <button class="modal-close" data-close-modal="gcalSyncModal">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="backup-section">
+          <h4>方式 1：貼上 Google 日曆 iCal 私密網址（推薦，可隨時一鍵重整同步）</h4>
+          <p class="muted-text" style="margin-bottom:10px;">
+            開啟電腦版 Google 日曆 → 左側日曆旁「⋮」→「設定和共用」→ 拉到最下方「整合日曆」→ 複製<strong>「iCal 格式的私密網址」</strong>（`.ics` 結尾）貼在下面：
+          </p>
+          <div class="form-group" style="margin-bottom:8px;">
+            <label for="gcalUrlA">日曆 1（例如 KT 的 Google 日曆 .ics 網址）</label>
+            <input type="url" id="gcalUrlA" placeholder="https://calendar.google.com/calendar/ical/.../basic.ics" />
+          </div>
+          <div class="form-group" style="margin-bottom:10px;">
+            <label for="gcalUrlB">日曆 2（選填，例如 Zoe 的 Google 日曆 .ics 網址）</label>
+            <input type="url" id="gcalUrlB" placeholder="https://calendar.google.com/calendar/ical/.../basic.ics" />
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button type="button" class="btn btn-primary" id="runGcalSyncBtn">🔄 儲存並立即同步</button>
+            <button type="button" class="btn btn-danger-outline btn-sm" id="clearGcalEventsBtn">清除已同步的 Google 活動</button>
+          </div>
+        </div>
+
+        <hr class="divider" />
+
+        <div class="backup-section">
+          <h4>方式 2：直接匯入 `.ics` 日曆檔案（Google / Apple 日曆皆支援）</h4>
+          <p class="muted-text" style="margin-bottom:10px;">如果不想貼網址，也可以直接匯入從 Google 日曆或 iPhone 匯出的 `.ics` 檔案。</p>
+          <label class="btn btn-secondary file-btn">
+            📂 選擇 .ics 檔案匯入
+            <input type="file" id="importIcsInput" accept=".ics,text/calendar" hidden />
+          </label>
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" class="btn btn-ghost" data-close-modal="gcalSyncModal">關閉</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- Photo Lightbox -->
   <div id="lightbox" class="lightbox hidden" role="dialog" aria-modal="true">
     <button class="lightbox-close" id="lightboxClose" aria-label="關閉">✕</button>
@@ -577,9 +729,9 @@
   <!-- Leaflet JS -->
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
   <!-- App Scripts -->
-  <script src="db.js?v=4"></script>
-  <script src="sample-data.js?v=4"></script>
-  <script src="custom-map.js?v=4"></script>
-  <script src="app.js?v=4"></script>
+  <script src="db.js?v=6"></script>
+  <script src="sample-data.js?v=6"></script>
+  <script src="custom-map.js?v=6"></script>
+  <script src="app.js?v=6"></script>
 </body>
 </html>

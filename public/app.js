@@ -35,6 +35,12 @@
   let lightboxPhotos = [];
   let lightboxIndex = 0;
 
+  // Calendar view state
+  const nowDate = new Date();
+  let calYear = nowDate.getFullYear();
+  let calMonth = nowDate.getMonth(); // 0..11
+  let calSelectedDate = todayStr();
+
   // ==================== HELPERS ====================
   const $ = (sel) => document.querySelector(sel);
   const $$ = (sel) => Array.from(document.querySelectorAll(sel));
@@ -190,13 +196,27 @@
     }
   }
 
+  function ensureStateDefaults() {
+    if (!state) return;
+    if (!Array.isArray(state.places)) state.places = [];
+    if (!Array.isArray(state.photos)) state.photos = [];
+    if (!Array.isArray(state.trips)) state.trips = [];
+    if (!Array.isArray(state.todos)) state.todos = [];
+    if (!Array.isArray(state.events)) state.events = [];
+    if (!state.gcalUrls || typeof state.gcalUrls !== 'object') {
+      state.gcalUrls = { a: '', b: '' };
+    }
+  }
+
   function renderAll() {
+    ensureStateDefaults();
     updateHeaderAndCounts();
     populatePlaceSelects();
     renderMapAndSidebar();
     renderTrips();
     renderAlbum();
     renderTodos();
+    renderCalendar();
   }
 
   function updateHeaderAndCounts() {
@@ -209,6 +229,8 @@
     $('#countTrips').textContent = state.trips.length;
     $('#countAlbum').textContent = state.photos.length;
     $('#countTodos').textContent = state.todos.filter((t) => !t.done).length;
+    const calCountEl = $('#countCalendar');
+    if (calCountEl) calCountEl.textContent = (state.events || []).length;
   }
 
   function populatePlaceSelects() {
@@ -1283,6 +1305,386 @@
     showToast('已勾選完成！現在把這趟回憶寫進行程記錄吧 ♥');
   }
 
+  // ==================== CALENDAR & GOOGLE CALENDAR SYNC MODULE ====================
+  function getCalendarItemsByDate() {
+    const mapByDate = new Map();
+    const pushItem = (dateStr, item) => {
+      if (!dateStr) return;
+      if (!mapByDate.has(dateStr)) mapByDate.set(dateStr, []);
+      mapByDate.get(dateStr).push(item);
+    };
+
+    // 1. Custom & Google Calendar events
+    (state.events || []).forEach((ev) => {
+      pushItem(ev.date, {
+        type: ev.isGoogle ? 'gcal' : 'event',
+        id: ev.id,
+        title: ev.title,
+        date: ev.date,
+        time: ev.time || '',
+        location: ev.location || '',
+        note: ev.note || '',
+        source: ev.isGoogle ? ev.source || 'Google 日曆' : '情侶活動',
+        editable: !ev.isGoogle,
+      });
+    });
+
+    // 2. Trip records
+    (state.trips || []).forEach((tr) => {
+      if (tr.startDate) {
+        pushItem(tr.startDate, {
+          type: 'trip',
+          id: tr.id,
+          title: tr.title,
+          date: tr.startDate,
+          time: tr.endDate && tr.endDate !== tr.startDate ? `至 ${tr.endDate}` : '',
+          location: '',
+          note: tr.summary || '',
+          source: '行程記錄',
+          editable: false,
+        });
+      }
+    });
+
+    // 3. Scheduled To-dos
+    (state.todos || []).forEach((td) => {
+      if (td.targetDate) {
+        pushItem(td.targetDate, {
+          type: 'todo',
+          id: td.id,
+          title: (td.done ? '✓ ' : '') + td.title,
+          date: td.targetDate,
+          time: '',
+          location: td.placeId ? getPlaceById(td.placeId)?.name || '' : '',
+          note: (td.notes || []).join(' · '),
+          source: '待辦行程',
+          editable: false,
+        });
+      }
+    });
+
+    return mapByDate;
+  }
+
+  function buildGoogleCalendarAddUrl(item) {
+    const cleanDate = (item.date || todayStr()).replace(/-/g, '');
+    let datesParam = '';
+    if (item.time && /^\d{2}:\d{2}$/.test(item.time)) {
+      const [h, m] = item.time.split(':').map(Number);
+      const endH = String(Math.min(23, h + 1)).padStart(2, '0');
+      const startTime = `${String(h).padStart(2, '0')}${String(m).padStart(2, '0')}00`;
+      const endTime = `${endH}${String(m).padStart(2, '0')}00`;
+      datesParam = `${cleanDate}T${startTime}/${cleanDate}T${endTime}`;
+    } else {
+      // All-day event requires next day as end date
+      const d = new Date((item.date || todayStr()) + 'T00:00:00');
+      d.setDate(d.getDate() + 1);
+      const nextStr = `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`;
+      datesParam = `${cleanDate}/${nextStr}`;
+    }
+    const params = new URLSearchParams({
+      action: 'TEMPLATE',
+      text: item.title || '情侶約會',
+      dates: datesParam,
+      location: item.location || '',
+      details: item.note || '',
+    });
+    return `https://calendar.google.com/calendar/render?${params.toString()}`;
+  }
+
+  function renderCalendar() {
+    const gridEl = $('#calDaysGrid');
+    if (!gridEl) return;
+
+    const mapByDate = getCalendarItemsByDate();
+    $('#calMonthTitle').textContent = `${calYear} 年 ${calMonth + 1} 月`;
+
+    const firstDay = new Date(calYear, calMonth, 1);
+    const startWeekday = firstDay.getDay(); // 0=Sun
+    const daysInMonth = new Date(calYear, calMonth + 1, 0).getDate();
+    const prevMonthDays = new Date(calYear, calMonth, 0).getDate();
+    const today = todayStr();
+
+    const cells = [];
+
+    // Leading days from prev month
+    for (let i = startWeekday - 1; i >= 0; i--) {
+      const d = prevMonthDays - i;
+      const dt = new Date(calYear, calMonth - 1, d);
+      const iso = `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+      cells.push({ day: d, iso, other: true });
+    }
+
+    // Current month days
+    for (let d = 1; d <= daysInMonth; d++) {
+      const iso = `${calYear}-${String(calMonth + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+      cells.push({ day: d, iso, other: false });
+    }
+
+    // Trailing days to complete 35 or 42 grid
+    while (cells.length % 7 !== 0) {
+      const d = cells.length - (startWeekday + daysInMonth) + 1;
+      const dt = new Date(calYear, calMonth + 1, d);
+      const iso = `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+      cells.push({ day: d, iso, other: true });
+    }
+
+    gridEl.innerHTML = cells
+      .map((c) => {
+        const items = mapByDate.get(c.iso) || [];
+        const uniqueTypes = [...new Set(items.map((it) => it.type))];
+        const dotsHtml = uniqueTypes.length
+          ? `<div class="cal-dots">${uniqueTypes.map((t) => `<span class="cal-dot dot-${t}"></span>`).join('')}</div>`
+          : '';
+        const cls = [
+          'cal-day',
+          c.other ? 'other-month' : '',
+          c.iso === today ? 'is-today' : '',
+          c.iso === calSelectedDate ? 'is-selected' : '',
+        ]
+          .filter(Boolean)
+          .join(' ');
+        return `<button type="button" class="${cls}" data-cal-date="${c.iso}"><span class="cal-day-num">${c.day}</span>${dotsHtml}</button>`;
+      })
+      .join('');
+
+    renderCalendarAgenda(mapByDate);
+  }
+
+  function renderCalendarAgenda(mapByDate) {
+    const items = mapByDate.get(calSelectedDate) || [];
+    $('#calSelectedDateTitle').textContent = calSelectedDate;
+    $('#calSelectedDateSub').textContent = items.length ? `這天共有 ${items.length} 項行程與活動` : '這天還沒有安排活動';
+
+    const listEl = $('#calAgendaList');
+    if (!items.length) {
+      listEl.innerHTML = `<div class="empty-state" style="padding:32px 14px;"><div class="empty-emoji">🌙</div><p>這天是空檔，點右上角「+ 新增」排個約會吧！</p></div>`;
+      return;
+    }
+
+    listEl.innerHTML = items
+      .map((item) => {
+        const gcalHref = buildGoogleCalendarAddUrl(item);
+        return `
+          <article class="agenda-item type-${item.type}">
+            <div class="agenda-top">
+              <span class="agenda-title">${escapeHtml(item.title)}</span>
+              <span class="agenda-badge">${escapeHtml(item.source)}</span>
+            </div>
+            <div class="agenda-meta">
+              ${item.time ? `<span>🕒 ${escapeHtml(item.time)}</span>` : '<span>🕒 全天</span>'}
+              ${item.location ? `<span>📍 ${escapeHtml(item.location)}</span>` : ''}
+            </div>
+            ${item.note ? `<p class="agenda-note">${escapeHtml(item.note)}</p>` : ''}
+            <div class="agenda-actions">
+              <a class="btn btn-secondary btn-sm" href="${gcalHref}" target="_blank" rel="noopener noreferrer" style="text-decoration:none;">📅 加到 Google 日曆</a>
+              ${
+                item.editable
+                  ? `<button type="button" class="btn btn-ghost btn-sm" data-edit-calevent="${escapeHtml(item.id)}">編輯</button>
+                     <button type="button" class="btn btn-danger-outline btn-sm" data-delete-calevent="${escapeHtml(item.id)}">刪除</button>`
+                  : ''
+              }
+            </div>
+          </article>
+        `;
+      })
+      .join('');
+  }
+
+  function openCalEventModal(ev = null, defaultDate = null) {
+    $('#calEventForm').reset();
+    if (ev) {
+      $('#calEventModalTitle').textContent = '編輯行事曆活動';
+      $('#calEventId').value = ev.id;
+      $('#calEventTitle').value = ev.title || '';
+      $('#calEventDate').value = ev.date || todayStr();
+      $('#calEventTime').value = ev.time || '';
+      $('#calEventLocation').value = ev.location || '';
+      $('#calEventNote').value = ev.note || '';
+    } else {
+      $('#calEventModalTitle').textContent = '新增行事曆活動';
+      $('#calEventId').value = '';
+      $('#calEventDate').value = defaultDate || calSelectedDate || todayStr();
+    }
+    openModal('calEventModal');
+  }
+
+  async function handleCalEventSubmit(e) {
+    e.preventDefault();
+    ensureStateDefaults();
+    const id = $('#calEventId').value || uid('ev');
+    const existingIdx = state.events.findIndex((x) => x.id === id);
+
+    const evObj = {
+      id,
+      title: $('#calEventTitle').value.trim(),
+      date: $('#calEventDate').value,
+      time: $('#calEventTime').value,
+      location: $('#calEventLocation').value.trim(),
+      note: $('#calEventNote').value.trim(),
+      isGoogle: false,
+      source: '情侶活動',
+    };
+
+    if (existingIdx !== -1) {
+      state.events[existingIdx] = evObj;
+    } else {
+      state.events.push(evObj);
+    }
+
+    calSelectedDate = evObj.date;
+    const [y, m] = evObj.date.split('-').map(Number);
+    if (y && m) {
+      calYear = y;
+      calMonth = m - 1;
+    }
+
+    await persist();
+    closeModal('calEventModal');
+    renderAll();
+    showToast(existingIdx !== -1 ? '已更新行事曆活動' : '已加入共同行事曆 📅');
+  }
+
+  function openGcalSyncModal() {
+    ensureStateDefaults();
+    $('#gcalUrlA').value = state.gcalUrls.a || '';
+    $('#gcalUrlB').value = state.gcalUrls.b || '';
+    openModal('gcalSyncModal');
+  }
+
+  async function syncGoogleCalendarsFromUrls() {
+    ensureStateDefaults();
+    const urlA = $('#gcalUrlA').value.trim();
+    const urlB = $('#gcalUrlB').value.trim();
+    state.gcalUrls = { a: urlA, b: urlB };
+
+    const targets = [];
+    if (urlA) targets.push({ url: urlA, label: `${state.settings.partnerA || '日曆 1'} 的 Google 日曆` });
+    if (urlB) targets.push({ url: urlB, label: `${state.settings.partnerB || '日曆 2'} 的 Google 日曆` });
+
+    if (!targets.length) {
+      await persist();
+      showToast('請至少貼上一個 Google 日曆 .ics 網址');
+      return;
+    }
+
+    const btn = $('#runGcalSyncBtn');
+    btn.disabled = true;
+    btn.textContent = '同步中...';
+
+    try {
+      const imported = [];
+      for (const t of targets) {
+        const res = await fetch('/api/gcal', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify(t),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || '同步失敗');
+        if (Array.isArray(data.events)) imported.push(...data.events);
+      }
+
+      // Replace previously synced Google events while keeping all manual couple events
+      state.events = state.events.filter((ev) => !ev.isGoogle).concat(imported);
+      await persist();
+      renderAll();
+      closeModal('gcalSyncModal');
+      showToast(`已成功從 Google 日曆同步 ${imported.length} 筆活動 📅`);
+    } catch (err) {
+      showToast(err.message || '同步失敗，請確認網址正確（需在線上網站使用）');
+    } finally {
+      btn.disabled = false;
+      btn.textContent = '🔄 儲存並立即同步';
+    }
+  }
+
+  function parseLocalIcsText(icsText) {
+    const lines = icsText
+      .replace(/\r\n/g, '\n')
+      .replace(/\r/g, '\n')
+      .replace(/\n[ \t]/g, '')
+      .split('\n');
+    const unesc = (s) =>
+      s.replace(/\\n/gi, '\n').replace(/\\,/g, ',').replace(/\\;/g, ';').replace(/\\\\/g, '\\').trim();
+
+    const events = [];
+    let inEv = false;
+    let cur = {};
+    for (const line of lines) {
+      if (line === 'BEGIN:VEVENT') {
+        inEv = true;
+        cur = {};
+        continue;
+      }
+      if (line === 'END:VEVENT') {
+        inEv = false;
+        const rawDt = (cur.DTSTART || '').trim();
+        let date = '';
+        let time = '';
+        const m1 = rawDt.match(/^(\d{4})(\d{2})(\d{2})$/);
+        const m2 = rawDt.match(/^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})(Z?)$/);
+        if (m1) {
+          date = `${m1[1]}-${m1[2]}-${m1[3]}`;
+        } else if (m2) {
+          if (m2[7] === 'Z') {
+            const dt = new Date(Date.UTC(+m2[1], +m2[2] - 1, +m2[3], +m2[4], +m2[5], +m2[6]));
+            const tw = new Date(dt.getTime() + 8 * 3600 * 1000);
+            date = `${tw.getUTCFullYear()}-${String(tw.getUTCMonth() + 1).padStart(2, '0')}-${String(tw.getUTCDate()).padStart(2, '0')}`;
+            time = `${String(tw.getUTCHours()).padStart(2, '0')}:${String(tw.getUTCMinutes()).padStart(2, '0')}`;
+          } else {
+            date = `${m2[1]}-${m2[2]}-${m2[3]}`;
+            time = `${m2[4]}:${m2[5]}`;
+          }
+        }
+        if (date && cur.SUMMARY) {
+          events.push({
+            id: `gcal-${cur.UID || uid('ics')}`,
+            title: unesc(cur.SUMMARY),
+            date,
+            time,
+            location: cur.LOCATION ? unesc(cur.LOCATION) : '',
+            note: cur.DESCRIPTION ? unesc(cur.DESCRIPTION).slice(0, 400) : '',
+            source: 'Google / iCal 匯入',
+            isGoogle: true,
+          });
+        }
+        continue;
+      }
+      if (!inEv) continue;
+      const idx = line.indexOf(':');
+      if (idx === -1) continue;
+      const key = line.slice(0, idx).toUpperCase().split(';')[0];
+      if (!cur[key]) cur[key] = line.slice(idx + 1);
+    }
+    return events;
+  }
+
+  function handleImportIcsFile(file) {
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = async (e) => {
+      try {
+        ensureStateDefaults();
+        const imported = parseLocalIcsText(String(e.target.result || ''));
+        if (!imported.length) {
+          showToast('檔案中沒有找到可匯入的日曆活動');
+          return;
+        }
+        const existingIds = new Set(state.events.map((ev) => ev.id));
+        const fresh = imported.filter((ev) => !existingIds.has(ev.id));
+        state.events.push(...fresh);
+        await persist();
+        renderAll();
+        closeModal('gcalSyncModal');
+        showToast(`成功匯入 ${fresh.length} 筆日曆活動 📅`);
+      } catch {
+        showToast('匯入失敗，請確認是有效的 .ics 日曆檔案');
+      }
+    };
+    reader.readAsText(file);
+  }
+
   // ==================== ANNIVERSARY MODAL ====================
   function openAnniversaryModal() {
     const s = state.settings;
@@ -1665,6 +2067,78 @@
 
       const jumpChip = e.target.closest('[data-jump-place]');
       if (jumpChip) selectPlace(jumpChip.dataset.jumpPlace, true);
+    });
+
+    // Calendar & Google Calendar sync controls
+    $('#addCalEventBtn').addEventListener('click', () => openCalEventModal());
+    $('#addEventOnSelectedDayBtn').addEventListener('click', () => openCalEventModal(null, calSelectedDate));
+    $('#calEventForm').addEventListener('submit', handleCalEventSubmit);
+    $('#openGcalSyncBtn').addEventListener('click', openGcalSyncModal);
+    $('#runGcalSyncBtn').addEventListener('click', syncGoogleCalendarsFromUrls);
+    $('#clearGcalEventsBtn').addEventListener('click', async () => {
+      if (!confirm('確定要清除所有已同步的 Google 日曆活動嗎？（手動新增的情侶活動會保留）')) return;
+      ensureStateDefaults();
+      state.events = state.events.filter((ev) => !ev.isGoogle);
+      await persist();
+      renderAll();
+      showToast('已清除 Google 日曆同步活動');
+    });
+    $('#importIcsInput').addEventListener('change', (e) => {
+      handleImportIcsFile(e.target.files?.[0]);
+      e.target.value = '';
+    });
+
+    $('#calPrevMonthBtn').addEventListener('click', () => {
+      calMonth--;
+      if (calMonth < 0) {
+        calMonth = 11;
+        calYear--;
+      }
+      renderCalendar();
+    });
+    $('#calNextMonthBtn').addEventListener('click', () => {
+      calMonth++;
+      if (calMonth > 11) {
+        calMonth = 0;
+        calYear++;
+      }
+      renderCalendar();
+    });
+    $('#calTodayBtn').addEventListener('click', () => {
+      const now = new Date();
+      calYear = now.getFullYear();
+      calMonth = now.getMonth();
+      calSelectedDate = todayStr();
+      renderCalendar();
+    });
+
+    $('#calDaysGrid').addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-cal-date]');
+      if (!btn) return;
+      calSelectedDate = btn.dataset.calDate;
+      const [y, m] = calSelectedDate.split('-').map(Number);
+      if (y && m && (y !== calYear || m - 1 !== calMonth)) {
+        calYear = y;
+        calMonth = m - 1;
+      }
+      renderCalendar();
+    });
+
+    $('#calAgendaList').addEventListener('click', async (e) => {
+      const editBtn = e.target.closest('[data-edit-calevent]');
+      if (editBtn) {
+        const ev = (state.events || []).find((x) => x.id === editBtn.dataset.editCalevent);
+        if (ev) openCalEventModal(ev);
+        return;
+      }
+      const delBtn = e.target.closest('[data-delete-calevent]');
+      if (delBtn) {
+        if (!confirm('確定要刪除這筆行事曆活動嗎？')) return;
+        state.events = (state.events || []).filter((x) => x.id !== delBtn.dataset.deleteCalevent);
+        await persist();
+        renderAll();
+        showToast('已刪除行事曆活動');
+      }
     });
 
     // Keyboard shortcuts
