@@ -1872,7 +1872,9 @@
     const reader = new FileReader();
     reader.onload = async (e) => {
       try {
-        const data = JSON.parse(e.target.result);
+        const parsed = JSON.parse(e.target.result);
+        // Support both direct backup JSON and raw Netlify Blobs / KV { updatedAt, state } wrapper
+        const data = parsed?.state && Array.isArray(parsed.state.places) ? parsed.state : parsed;
         if (!data || !Array.isArray(data.places) || !Array.isArray(data.photos)) {
           throw new Error('格式不符');
         }
