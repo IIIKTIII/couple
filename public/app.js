@@ -1872,21 +1872,37 @@
     const reader = new FileReader();
     reader.onload = async (e) => {
       try {
-        const parsed = JSON.parse(e.target.result);
+        let text = String(e.target.result || '').replace(/^\uFEFF/, '').trim();
+        // If browser Ctrl+S saved it as an HTML page wrapping JSON in <pre>...</pre>
+        if (text.startsWith('<')) {
+          const doc = new DOMParser().parseFromString(text, 'text/html');
+          const pre = doc.querySelector('pre');
+          text = (pre ? pre.textContent : doc.body?.textContent || text).trim();
+        }
+        // Fallback: extract outer JSON object if any stray wrapper text exists
+        const firstBrace = text.indexOf('{');
+        const lastBrace = text.lastIndexOf('}');
+        if (firstBrace !== -1 && lastBrace > firstBrace) {
+          text = text.slice(firstBrace, lastBrace + 1);
+        }
+
+        const parsed = JSON.parse(text);
         // Support both direct backup JSON and raw Netlify Blobs / KV { updatedAt, state } wrapper
         const data = parsed?.state && Array.isArray(parsed.state.places) ? parsed.state : parsed;
         if (!data || !Array.isArray(data.places) || !Array.isArray(data.photos)) {
           throw new Error('格式不符');
         }
         state = data;
+        ensureStateDefaults();
         await persist();
         closePlaceDrawer();
         clearTripRoute();
         renderAll();
         closeModal('settingsModal');
         showToast('備份資料匯入成功 ♥');
-      } catch {
-        showToast('匯入失敗：請確認是正確的備份 JSON 檔案');
+      } catch (err) {
+        console.error('Import failed:', err);
+        showToast('匯入失敗：請確認存檔類型為「純文字/JSON」或重新整理後再試');
       }
     };
     reader.readAsText(file);
