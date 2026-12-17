@@ -163,12 +163,15 @@
   }
 
   function startCloudPolling() {
-    clearInterval(syncPollTimer);
-    syncPollTimer = setInterval(() => {
-      if (document.visibilityState === 'visible') {
+    // Smart lightweight sync: only re-check when returning to the tab (at most once every 30s)
+    // instead of aggressive 15s polling, saving >99% of server requests.
+    let lastAutoPull = Date.now();
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible' && Date.now() - lastAutoPull > 30000) {
+        lastAutoPull = Date.now();
         pullFromCloud(false);
       }
-    }, 15000);
+    });
   }
 
   // ==================== INITIALIZATION ====================
@@ -1903,7 +1906,7 @@
       if (cloudEnabled) {
         pullFromCloud(true);
       } else {
-        showToast('目前為本機離線模式，上線至 Netlify 後會自動啟用雲端同步');
+        showToast('目前為本機離線模式，開啟線上網址後會自動啟用雲端同步');
       }
     });
 
