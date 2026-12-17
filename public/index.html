@@ -1,21 +1,21 @@
 <!DOCTYPE html>
-<html lang="zh-Hant">
+<html lang="en">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>我們的小宇宙 · 情侶回憶與足跡地圖</title>
+  <title>Our Little World · Couple Memories &amp; Footprint Map</title>
 
-  <!-- Fonts: cwTeXMing (cwTeX 明體) + Playfair Display -->
+  <!-- Fonts: Cormorant Garamond (Luxury Editorial Serif) + DM Sans + cwTeXMing fallback for Chinese content -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/earlyaccess/cwtexming.css" rel="stylesheet" />
-  <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@400;500;600;700&family=Playfair+Display:ital,wght@0,500;0,700;1,500&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500&family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
 
   <!-- Leaflet CSS (for optional online street maps) -->
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" />
 
   <!-- App CSS -->
-  <link rel="stylesheet" href="styles.css?v=8" />
+  <link rel="stylesheet" href="styles.css?v=11" />
 </head>
 <body class="xmas-on">
   <!-- Christmas Snowfall Overlay -->
@@ -29,52 +29,52 @@
       <span></span><span></span><span></span><span></span><span></span><span></span>
     </div>
     <div class="header-inner">
-      <div class="brand" id="brandBtn" title="編輯情侶設定">
+      <div class="brand" id="brandBtn" title="View Anniversary">
         <span class="brand-heart" aria-hidden="true">♥</span>
         <div class="brand-text">
-          <h1 id="siteTitle">我們的小宇宙</h1>
+          <h1 id="siteTitle">Our Little World</h1>
         </div>
       </div>
 
-      <nav class="main-nav" role="tablist" aria-label="主要功能選單">
+      <nav class="main-nav" role="tablist" aria-label="Main Navigation">
         <button class="nav-btn active" data-tab="map" role="tab" aria-selected="true">
           <span class="nav-icon">🗺️</span>
-          <span>足跡地圖</span>
+          <span>Map</span>
           <span class="nav-count" id="countMap">0</span>
         </button>
         <button class="nav-btn" data-tab="trips" role="tab" aria-selected="false">
           <span class="nav-icon">📖</span>
-          <span>行程記錄</span>
+          <span>Journal</span>
           <span class="nav-count" id="countTrips">0</span>
         </button>
         <button class="nav-btn" data-tab="album" role="tab" aria-selected="false">
           <span class="nav-icon">📷</span>
-          <span>回憶相簿</span>
+          <span>Album</span>
           <span class="nav-count" id="countAlbum">0</span>
         </button>
         <button class="nav-btn" data-tab="todos" role="tab" aria-selected="false">
           <span class="nav-icon">✨</span>
-          <span>待辦行程</span>
+          <span>Plans</span>
           <span class="nav-count" id="countTodos">0</span>
         </button>
         <button class="nav-btn" data-tab="calendar" role="tab" aria-selected="false">
           <span class="nav-icon">📅</span>
-          <span>行事曆</span>
+          <span>Calendar</span>
           <span class="nav-count" id="countCalendar">0</span>
         </button>
       </nav>
 
       <div class="header-actions">
-        <button class="icon-btn xmas-toggle-btn active" id="toggleXmasBtn" title="切換聖誕飄雪與燈飾">❄️</button>
-        <button class="anniv-btn" id="openAnniversaryBtn" title="查看我們的紀念日">
+        <button class="icon-btn xmas-toggle-btn active" id="toggleXmasBtn" title="Toggle Christmas Snow & Lights">❄️</button>
+        <button class="anniv-btn" id="openAnniversaryBtn" title="Our Anniversary">
           <span class="anniv-heart">♥</span>
-          <span class="anniv-btn-text">紀念日</span>
+          <span class="anniv-btn-text">Anniversary</span>
         </button>
-        <button class="sync-pill" id="syncStatusBtn" title="點擊立即同步雲端資料">
+        <button class="sync-pill" id="syncStatusBtn" title="Click to sync with cloud">
           <span id="syncDot" class="sync-dot local"></span>
-          <span id="syncLabel">本機模式</span>
+          <span id="syncLabel">Local</span>
         </button>
-        <button class="icon-btn" id="openSettingsBtn" title="情侶設定與備份">⚙️</button>
+        <button class="icon-btn" id="openSettingsBtn" title="Settings & Backup">⚙️</button>
       </div>
     </div>
   </header>
@@ -89,62 +89,55 @@
         <aside class="map-sidebar">
           <div class="sidebar-header">
             <div>
-              <h2>一起去過的地方</h2>
-              <p class="muted-text" id="mapSubtitle">點選地圖標記查看回憶與照片</p>
+              <h2>Our Footprints</h2>
+              <p class="muted-text" id="mapSubtitle">Tap a pin to revisit memories &amp; photos</p>
             </div>
-            <button class="btn btn-primary btn-sm" id="addPlaceBtn">+ 新增地點</button>
+            <button class="btn btn-primary btn-sm" id="addPlaceBtn">+ Add Place</button>
           </div>
 
           <div class="sidebar-controls">
             <div class="search-box">
               <span class="search-icon">🔍</span>
-              <input type="text" id="mapSearchInput" placeholder="搜尋已紀錄的地點或城市..." />
+              <input type="text" id="mapSearchInput" placeholder="Search places, cities, notes..." />
             </div>
             <div class="filter-pills" id="mapFilterPills">
-              <button class="pill active" data-filter="all">全部</button>
-              <button class="pill" data-filter="visited">♥ 已去過</button>
-              <button class="pill" data-filter="wishlist">✨ 想去清單</button>
+              <button class="pill active" data-filter="all">All</button>
+              <button class="pill" data-filter="visited">♥ Visited</button>
+              <button class="pill" data-filter="wishlist">✨ Wishlist</button>
             </div>
           </div>
 
           <div id="activeRouteBanner" class="route-banner hidden">
-            <span id="activeRouteText">正在檢視行程路線</span>
-            <button class="btn-link" id="clearRouteBtn">清除路線</button>
+            <span id="activeRouteText">Viewing trip route</span>
+            <button class="btn-link" id="clearRouteBtn">Clear</button>
           </div>
 
-          <div class="place-list" id="placeList">
-            <!-- Dynamically populated -->
-          </div>
+          <div class="place-list" id="placeList"></div>
         </aside>
 
-        <!-- Right: Interactive Map Stage (Self-Built Vector Map + Online Street Maps) -->
+        <!-- Right: Interactive Map Stage -->
         <div class="map-canvas-wrap">
-          <!-- Map Mode Switcher -->
-          <div class="map-mode-switcher" id="mapModeSwitcher" role="group" aria-label="切換地圖樣式">
-            <button type="button" class="mode-btn active" data-map-mode="custom">🎨 手帳地圖</button>
-            <button type="button" class="mode-btn" data-map-mode="taiwan">🇹🇼 台灣街道</button>
-            <button type="button" class="mode-btn" data-map-mode="osm">🌍 世界街道</button>
+          <div class="map-mode-switcher" id="mapModeSwitcher" role="group" aria-label="Switch map style">
+            <button type="button" class="mode-btn active" data-map-mode="custom">🎨 Journal Map</button>
+            <button type="button" class="mode-btn" data-map-mode="taiwan">🇹🇼 Taiwan</button>
+            <button type="button" class="mode-btn" data-map-mode="osm">🌍 World</button>
           </div>
 
           <div id="mapPickBanner" class="map-pick-banner hidden">
-            <span>📍 請直接點擊地圖上的位置來標記地點</span>
-            <button class="btn btn-ghost btn-sm" id="cancelPickBtn">取消</button>
+            <span>📍 Tap anywhere on the map to drop a pin</span>
+            <button class="btn btn-ghost btn-sm" id="cancelPickBtn">Cancel</button>
           </div>
 
-          <!-- Built-in 100% Offline Self-Rendered Interactive Map -->
           <div id="customVectorMap" class="memory-map"></div>
-          <!-- Optional Online Leaflet Map (Taiwan NLSC / OSM, no API key needed) -->
           <div id="leafletMap" class="memory-map hidden"></div>
 
-          <!-- Floating Map Controls -->
           <div class="map-floating-bar">
-            <button class="float-btn" id="pickOnMapBtn" title="直接在地圖上點選新增地點">📍 在地圖上點選新增</button>
-            <button class="float-btn" id="fitAllPinsBtn" title="縮放至全部足跡">🗺️ 檢視全部足跡</button>
+            <button class="float-btn" id="pickOnMapBtn" title="Click on map to add a place">📍 Pick on Map</button>
+            <button class="float-btn" id="fitAllPinsBtn" title="Zoom to fit all pins">🗺️ Fit All Pins</button>
           </div>
 
-          <!-- Slide-over Place Detail Drawer -->
           <div id="placeDetailDrawer" class="place-drawer hidden" aria-hidden="true">
-            <button class="drawer-close" id="closeDrawerBtn" aria-label="關閉">✕</button>
+            <button class="drawer-close" id="closeDrawerBtn" aria-label="Close">✕</button>
             <div id="placeDetailContent"></div>
           </div>
         </div>
@@ -156,26 +149,24 @@
       <div class="section-container">
         <div class="section-header">
           <div>
-            <h2>行程記錄</h2>
-            <p class="muted-text">把每一次約會與旅行，寫成只屬於兩人的故事書</p>
+            <h2>Trip Journal</h2>
+            <p class="muted-text">Every date and getaway, written into our own storybook</p>
           </div>
-          <button class="btn btn-primary" id="addTripBtn">+ 新增行程記錄</button>
+          <button class="btn btn-primary" id="addTripBtn">+ New Trip</button>
         </div>
 
         <div class="toolbar-row">
           <div class="search-box">
             <span class="search-icon">🔍</span>
-            <input type="text" id="tripSearchInput" placeholder="搜尋行程標題、地點、心情..." />
+            <input type="text" id="tripSearchInput" placeholder="Search trips, stops, moods..." />
           </div>
           <select id="tripSortSelect" class="select-input">
-            <option value="newest">最新日期優先</option>
-            <option value="oldest">最早日期優先</option>
+            <option value="newest">Newest First</option>
+            <option value="oldest">Oldest First</option>
           </select>
         </div>
 
-        <div id="tripList" class="trip-grid">
-          <!-- Dynamically populated -->
-        </div>
+        <div id="tripList" class="trip-grid"></div>
       </div>
     </section>
 
@@ -184,29 +175,27 @@
       <div class="section-container">
         <div class="section-header">
           <div>
-            <h2>回憶相簿</h2>
-            <p class="muted-text">每一張照片都能連結到足跡地圖，珍藏當下的光影</p>
+            <h2>Memory Album</h2>
+            <p class="muted-text">Moments linked directly to the places we've been together</p>
           </div>
-          <button class="btn btn-primary" id="uploadPhotoBtn">+ 上傳照片</button>
+          <button class="btn btn-primary" id="uploadPhotoBtn">+ Upload Photos</button>
         </div>
 
         <div class="toolbar-row">
           <div class="filter-pills" id="albumCategoryPills">
-            <button class="pill active" data-cat="all">全部照片</button>
-            <button class="pill" data-cat="旅行">✈️ 旅行</button>
-            <button class="pill" data-cat="美食">🍜 美食</button>
-            <button class="pill" data-cat="約會">💐 約會</button>
-            <button class="pill" data-cat="日常">☀️ 日常</button>
-            <button class="pill" data-cat="紀念日">🎂 紀念日</button>
+            <button class="pill active" data-cat="all">All</button>
+            <button class="pill" data-cat="旅行">✈️ Travel</button>
+            <button class="pill" data-cat="美食">🍜 Food</button>
+            <button class="pill" data-cat="約會">💐 Dates</button>
+            <button class="pill" data-cat="日常">☀️ Daily</button>
+            <button class="pill" data-cat="紀念日">🎂 Milestone</button>
           </div>
           <select id="albumPlaceFilter" class="select-input">
-            <option value="all">所有地點</option>
+            <option value="all">All Places</option>
           </select>
         </div>
 
-        <div id="albumGrid" class="polaroid-grid">
-          <!-- Dynamically populated -->
-        </div>
+        <div id="albumGrid" class="polaroid-grid"></div>
       </div>
     </section>
 
@@ -215,26 +204,26 @@
       <div class="section-container">
         <div class="section-header">
           <div>
-            <h2>待辦行程與願望清單</h2>
-            <p class="muted-text">規劃下一次約會，完成後還能一鍵轉成行程記錄與足跡</p>
+            <h2>Bucket List &amp; Date Plans</h2>
+            <p class="muted-text">Dream up our next date, then turn it into a trip journal in one tap</p>
           </div>
-          <button class="btn btn-primary" id="addTodoBtn">+ 新增待辦行程</button>
+          <button class="btn btn-primary" id="addTodoBtn">+ Add Plan</button>
         </div>
 
         <div class="todo-summary-bar" id="todoSummaryBar"></div>
 
         <div class="toolbar-row">
           <div class="filter-pills" id="todoFilterPills">
-            <button class="pill active" data-filter="all">全部</button>
-            <button class="pill" data-filter="pending">未完成</button>
-            <button class="pill" data-filter="done">已完成</button>
+            <button class="pill active" data-filter="all">All</button>
+            <button class="pill" data-filter="pending">Upcoming</button>
+            <button class="pill" data-filter="done">Completed</button>
           </div>
           <div class="filter-pills" id="todoCategoryPills">
-            <button class="pill active" data-cat="all">不限分類</button>
-            <button class="pill" data-cat="旅行">✈️ 旅行</button>
-            <button class="pill" data-cat="美食">🍜 美食</button>
-            <button class="pill" data-cat="約會">💐 約會</button>
-            <button class="pill" data-cat="體驗">🎡 體驗</button>
+            <button class="pill active" data-cat="all">All Types</button>
+            <button class="pill" data-cat="旅行">✈️ Travel</button>
+            <button class="pill" data-cat="美食">🍜 Food</button>
+            <button class="pill" data-cat="約會">💐 Dates</button>
+            <button class="pill" data-cat="體驗">🎡 Activity</button>
           </div>
         </div>
 
@@ -247,54 +236,48 @@
       <div class="section-container">
         <div class="section-header">
           <div>
-            <h2>共同行事曆</h2>
-            <p class="muted-text">整合行程記錄、待辦約會與 Google 日曆，重要日子不再錯過</p>
+            <h2>Shared Calendar</h2>
+            <p class="muted-text">Trips, date plans, and Google Calendar events in one place</p>
           </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap;">
-            <button class="btn btn-secondary" id="openGcalSyncBtn">🔄 同步 Google 日曆</button>
-            <button class="btn btn-primary" id="addCalEventBtn">+ 新增行事曆活動</button>
+            <button class="btn btn-secondary" id="openGcalSyncBtn">🔄 Sync Google Calendar</button>
+            <button class="btn btn-primary" id="addCalEventBtn">+ Add Event</button>
           </div>
         </div>
 
         <div class="calendar-layout">
-          <!-- Left: Month Grid -->
           <div class="calendar-card">
             <div class="cal-header">
               <div class="cal-nav-group">
-                <button type="button" class="cal-nav-btn" id="calPrevMonthBtn" aria-label="上個月">‹</button>
-                <h3 id="calMonthTitle">2026 年 12 月</h3>
-                <button type="button" class="cal-nav-btn" id="calNextMonthBtn" aria-label="下個月">›</button>
+                <button type="button" class="cal-nav-btn" id="calPrevMonthBtn" aria-label="Previous Month">‹</button>
+                <h3 id="calMonthTitle">December 2026</h3>
+                <button type="button" class="cal-nav-btn" id="calNextMonthBtn" aria-label="Next Month">›</button>
               </div>
-              <button type="button" class="btn btn-secondary btn-sm" id="calTodayBtn">回到今天</button>
+              <button type="button" class="btn btn-secondary btn-sm" id="calTodayBtn">Today</button>
             </div>
 
             <div class="cal-weekdays">
-              <span>日</span><span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span>
+              <span>Sun</span><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span>
             </div>
-            <div id="calDaysGrid" class="cal-days-grid">
-              <!-- Dynamically populated -->
-            </div>
+            <div id="calDaysGrid" class="cal-days-grid"></div>
 
             <div class="cal-legend">
-              <span><i class="cal-dot dot-event"></i>情侶活動</span>
-              <span><i class="cal-dot dot-trip"></i>行程記錄</span>
-              <span><i class="cal-dot dot-todo"></i>待辦計畫</span>
-              <span><i class="cal-dot dot-gcal"></i>Google 日曆</span>
+              <span><i class="cal-dot dot-event"></i>Couple Event</span>
+              <span><i class="cal-dot dot-trip"></i>Trip</span>
+              <span><i class="cal-dot dot-todo"></i>Plan</span>
+              <span><i class="cal-dot dot-gcal"></i>Google Cal</span>
             </div>
           </div>
 
-          <!-- Right: Selected Day Agenda -->
           <aside class="cal-agenda-card">
             <div class="cal-agenda-header">
               <div>
-                <h3 id="calSelectedDateTitle">今日行程</h3>
-                <p class="muted-text" id="calSelectedDateSub">點選月曆日期查看當日活動</p>
+                <h3 id="calSelectedDateTitle">Today</h3>
+                <p class="muted-text" id="calSelectedDateSub">Select a date to view events</p>
               </div>
-              <button type="button" class="btn btn-primary btn-sm" id="addEventOnSelectedDayBtn">+ 新增</button>
+              <button type="button" class="btn btn-primary btn-sm" id="addEventOnSelectedDayBtn">+ Add</button>
             </div>
-            <div id="calAgendaList" class="cal-agenda-list">
-              <!-- Dynamically populated -->
-            </div>
+            <div id="calAgendaList" class="cal-agenda-list"></div>
           </aside>
         </div>
       </div>
@@ -307,95 +290,95 @@
   <div id="placeModal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
     <div class="modal-card">
       <div class="modal-header">
-        <h3 id="placeModalTitle">新增足跡地點</h3>
+        <h3 id="placeModalTitle">Add Footprint</h3>
         <button class="modal-close" data-close-modal="placeModal">✕</button>
       </div>
       <form id="placeForm" class="modal-body">
         <input type="hidden" id="placeId" />
 
         <div class="form-group">
-          <label for="placeGeoSearch">快速搜尋地址 / 地標（自動填入經緯度）</label>
+          <label for="placeGeoSearch">Search Address / Landmark (auto-fill coordinates)</label>
           <div class="input-with-btn">
-            <input type="text" id="placeGeoSearch" placeholder="例如：九份老街、淡水漁人碼頭、東京鐵塔..." />
-            <button type="button" class="btn btn-secondary" id="geoSearchBtn">搜尋座標</button>
+            <input type="text" id="placeGeoSearch" placeholder="e.g. Jiufen Old Street, Tokyo Tower..." />
+            <button type="button" class="btn btn-secondary" id="geoSearchBtn">Search</button>
           </div>
           <div id="geoSearchResults" class="geo-results hidden"></div>
         </div>
 
         <div class="form-row">
           <div class="form-group">
-            <label for="placeName">地點名稱 *</label>
-            <input type="text" id="placeName" required placeholder="例如：九份老街阿妹茶樓" />
+            <label for="placeName">Place Name *</label>
+            <input type="text" id="placeName" required placeholder="e.g. Jiufen Tea House" />
           </div>
           <div class="form-group">
-            <label for="placeStatus">狀態 *</label>
+            <label for="placeStatus">Status *</label>
             <select id="placeStatus">
-              <option value="visited">♥ 已去過的回憶</option>
-              <option value="wishlist">✨ 未來想去清單</option>
+              <option value="visited">♥ Visited Memory</option>
+              <option value="wishlist">✨ Wishlist</option>
             </select>
           </div>
         </div>
 
         <div class="form-row">
           <div class="form-group">
-            <label for="placeCity">城市 / 區域</label>
-            <input type="text" id="placeCity" placeholder="例如：新北市瑞芳區" />
+            <label for="placeCity">City / Region</label>
+            <input type="text" id="placeCity" placeholder="e.g. New Taipei City" />
           </div>
           <div class="form-group">
-            <label for="placeDate">造訪 / 預計日期</label>
+            <label for="placeDate">Date</label>
             <input type="date" id="placeDate" />
           </div>
         </div>
 
         <div class="form-row">
           <div class="form-group">
-            <label for="placeLat">緯度 (Lat) *</label>
+            <label for="placeLat">Latitude *</label>
             <input type="number" step="any" id="placeLat" required placeholder="25.1099" />
           </div>
           <div class="form-group">
-            <label for="placeLng">經度 (Lng) *</label>
+            <label for="placeLng">Longitude *</label>
             <input type="number" step="any" id="placeLng" required placeholder="121.8452" />
           </div>
         </div>
-        <p class="form-hint">提示：也可點地圖頁面的「在地圖上點選新增」，自動帶入座標。</p>
+        <p class="form-hint">Tip: You can also use "Pick on Map" to click any location directly.</p>
 
         <div class="form-row">
           <div class="form-group">
-            <label for="placeCategory">類型</label>
+            <label for="placeCategory">Category</label>
             <select id="placeCategory">
-              <option value="旅行">✈️ 旅行景點</option>
-              <option value="美食">🍜 美食餐廳</option>
-              <option value="約會">💐 浪漫約會</option>
-              <option value="咖啡廳">☕ 咖啡廳</option>
-              <option value="夜景">🌙 夜景秘境</option>
-              <option value="其他">📍 其他</option>
+              <option value="旅行">✈️ Travel</option>
+              <option value="美食">🍜 Food &amp; Dining</option>
+              <option value="約會">💐 Date Spot</option>
+              <option value="咖啡廳">☕ Cafe</option>
+              <option value="夜景">🌙 Night View</option>
+              <option value="其他">📍 Other</option>
             </select>
           </div>
           <div class="form-group">
-            <label for="placeRating">回憶喜愛度</label>
+            <label for="placeRating">Rating</label>
             <select id="placeRating">
-              <option value="5">★★★★★ 超級難忘</option>
-              <option value="4">★★★★☆ 很喜歡</option>
-              <option value="3">★★★☆☆ 還不錯</option>
-              <option value="2">★★☆☆☆ 普通</option>
-              <option value="1">★☆☆☆☆ 踩雷紀念</option>
+              <option value="5">★★★★★ Unforgettable</option>
+              <option value="4">★★★★☆ Loved It</option>
+              <option value="3">★★★☆☆ Nice</option>
+              <option value="2">★★☆☆☆ Okay</option>
+              <option value="1">★☆☆☆☆ Funny Memory</option>
             </select>
           </div>
         </div>
 
         <div class="form-group">
-          <label for="placeNote">回憶細節 / 備忘</label>
-          <textarea id="placeNote" rows="3" placeholder="寫下那天發生的趣事、吃了什麼、天氣或心情..."></textarea>
+          <label for="placeNote">Story / Notes</label>
+          <textarea id="placeNote" rows="3" placeholder="Write down what happened, what you ate, or how it felt..."></textarea>
         </div>
 
         <div class="form-group">
-          <label for="placePhotosInput">附加照片（可多選，會同步加入相簿）</label>
+          <label for="placePhotosInput">Attach Photos (also added to Album)</label>
           <input type="file" id="placePhotosInput" accept="image/*" multiple />
         </div>
 
         <div class="modal-footer">
-          <button type="button" class="btn btn-ghost" data-close-modal="placeModal">取消</button>
-          <button type="submit" class="btn btn-primary">儲存地點</button>
+          <button type="button" class="btn btn-ghost" data-close-modal="placeModal">Cancel</button>
+          <button type="submit" class="btn btn-primary">Save Place</button>
         </div>
       </form>
     </div>
@@ -405,53 +388,53 @@
   <div id="tripModal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
     <div class="modal-card modal-lg">
       <div class="modal-header">
-        <h3 id="tripModalTitle">新增行程記錄</h3>
+        <h3 id="tripModalTitle">New Trip Journal</h3>
         <button class="modal-close" data-close-modal="tripModal">✕</button>
       </div>
       <form id="tripForm" class="modal-body">
         <input type="hidden" id="tripId" />
 
         <div class="form-group">
-          <label for="tripTitle">行程標題 *</label>
-          <input type="text" id="tripTitle" required placeholder="例如：台南兩天一夜吃貨之旅" />
+          <label for="tripTitle">Trip Title *</label>
+          <input type="text" id="tripTitle" required placeholder="e.g. Weekend Getaway in Tainan" />
         </div>
 
         <div class="form-row">
           <div class="form-group">
-            <label for="tripStartDate">開始日期 *</label>
+            <label for="tripStartDate">Start Date *</label>
             <input type="date" id="tripStartDate" required />
           </div>
           <div class="form-group">
-            <label for="tripEndDate">結束日期</label>
+            <label for="tripEndDate">End Date</label>
             <input type="date" id="tripEndDate" />
           </div>
           <div class="form-group">
-            <label for="tripMood">心情 / 天氣標籤</label>
-            <input type="text" id="tripMood" placeholder="例如：☀️ 晴朗超開心" />
+            <label for="tripMood">Mood / Weather</label>
+            <input type="text" id="tripMood" placeholder="e.g. ☀️ Sunny &amp; Happy" />
           </div>
         </div>
 
         <div class="form-group">
-          <label for="tripSummary">旅行心得 / 故事</label>
-          <textarea id="tripSummary" rows="3" placeholder="記錄這趟旅程最難忘的瞬間..."></textarea>
+          <label for="tripSummary">Story &amp; Reflections</label>
+          <textarea id="tripSummary" rows="3" placeholder="Capture the favorite moments from this trip..."></textarea>
         </div>
 
         <div class="form-group">
           <div class="label-row">
-            <label>行程景點站點（可連結地圖上的足跡）</label>
-            <button type="button" class="btn btn-secondary btn-sm" id="addStopRowBtn">+ 新增一站</button>
+            <label>Itinerary Stops (link to Map pins)</label>
+            <button type="button" class="btn btn-secondary btn-sm" id="addStopRowBtn">+ Add Stop</button>
           </div>
           <div id="tripStopsContainer" class="stops-editor"></div>
         </div>
 
         <div class="form-group">
-          <label for="tripCoverInput">行程封面照片（選填）</label>
+          <label for="tripCoverInput">Cover Photo (optional)</label>
           <input type="file" id="tripCoverInput" accept="image/*" />
         </div>
 
         <div class="modal-footer">
-          <button type="button" class="btn btn-ghost" data-close-modal="tripModal">取消</button>
-          <button type="submit" class="btn btn-primary">儲存行程</button>
+          <button type="button" class="btn btn-ghost" data-close-modal="tripModal">Cancel</button>
+          <button type="submit" class="btn btn-primary">Save Trip</button>
         </div>
       </form>
     </div>
@@ -461,48 +444,48 @@
   <div id="photoModal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
     <div class="modal-card">
       <div class="modal-header">
-        <h3>上傳回憶照片</h3>
+        <h3>Upload Memories</h3>
         <button class="modal-close" data-close-modal="photoModal">✕</button>
       </div>
       <form id="photoForm" class="modal-body">
         <div class="form-group">
-          <label for="photoFilesInput">選擇照片（支援多張上傳）*</label>
+          <label for="photoFilesInput">Choose Photos (multiple supported) *</label>
           <input type="file" id="photoFilesInput" accept="image/*" multiple required />
           <div id="photoPreviewStrip" class="preview-strip"></div>
         </div>
 
         <div class="form-row">
           <div class="form-group">
-            <label for="photoCategory">相簿分類</label>
+            <label for="photoCategory">Category</label>
             <select id="photoCategory">
-              <option value="旅行">✈️ 旅行</option>
-              <option value="美食">🍜 美食</option>
-              <option value="約會">💐 約會</option>
-              <option value="日常">☀️ 日常</option>
-              <option value="紀念日">🎂 紀念日</option>
+              <option value="旅行">✈️ Travel</option>
+              <option value="美食">🍜 Food</option>
+              <option value="約會">💐 Dates</option>
+              <option value="日常">☀️ Daily</option>
+              <option value="紀念日">🎂 Milestone</option>
             </select>
           </div>
           <div class="form-group">
-            <label for="photoDate">拍攝日期</label>
+            <label for="photoDate">Date Taken</label>
             <input type="date" id="photoDate" />
           </div>
         </div>
 
         <div class="form-group">
-          <label for="photoPlaceId">連結足跡地點（在地圖上點開該地點就能看到這張照片）</label>
+          <label for="photoPlaceId">Link to Map Place</label>
           <select id="photoPlaceId">
-            <option value="">不連結地點</option>
+            <option value="">No location linked</option>
           </select>
         </div>
 
         <div class="form-group">
-          <label for="photoCaption">照片說明 / 小語</label>
-          <input type="text" id="photoCaption" placeholder="例如：夕陽剛好照在我們臉上" />
+          <label for="photoCaption">Caption</label>
+          <input type="text" id="photoCaption" placeholder="e.g. Golden hour by the sea" />
         </div>
 
         <div class="modal-footer">
-          <button type="button" class="btn btn-ghost" data-close-modal="photoModal">取消</button>
-          <button type="submit" class="btn btn-primary">加入相簿</button>
+          <button type="button" class="btn btn-ghost" data-close-modal="photoModal">Cancel</button>
+          <button type="submit" class="btn btn-primary">Add to Album</button>
         </div>
       </form>
     </div>
@@ -512,48 +495,48 @@
   <div id="todoModal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
     <div class="modal-card">
       <div class="modal-header">
-        <h3 id="todoModalTitle">新增待辦行程</h3>
+        <h3 id="todoModalTitle">Add Date Plan</h3>
         <button class="modal-close" data-close-modal="todoModal">✕</button>
       </div>
       <form id="todoForm" class="modal-body">
         <input type="hidden" id="todoId" />
 
         <div class="form-group">
-          <label for="todoTitle">想一起做的事 / 行程名稱 *</label>
-          <input type="text" id="todoTitle" required placeholder="例如：去阿里山看日出搭小火車" />
+          <label for="todoTitle">What do we want to do? *</label>
+          <input type="text" id="todoTitle" required placeholder="e.g. Watch sunrise at Alishan" />
         </div>
 
         <div class="form-row">
           <div class="form-group">
-            <label for="todoCategory">分類</label>
+            <label for="todoCategory">Category</label>
             <select id="todoCategory">
-              <option value="旅行">✈️ 旅行</option>
-              <option value="美食">🍜 美食</option>
-              <option value="約會">💐 約會</option>
-              <option value="體驗">🎡 體驗</option>
+              <option value="旅行">✈️ Travel</option>
+              <option value="美食">🍜 Food</option>
+              <option value="約會">💐 Dates</option>
+              <option value="體驗">🎡 Activity</option>
             </select>
           </div>
           <div class="form-group">
-            <label for="todoTargetDate">預計日期（選填）</label>
+            <label for="todoTargetDate">Target Date (optional)</label>
             <input type="date" id="todoTargetDate" />
           </div>
         </div>
 
         <div class="form-group">
-          <label for="todoPlaceId">關聯地圖地點（選填）</label>
+          <label for="todoPlaceId">Link to Map Place (optional)</label>
           <select id="todoPlaceId">
-            <option value="">不關聯地點</option>
+            <option value="">No location linked</option>
           </select>
         </div>
 
         <div class="form-group">
-          <label for="todoNotes">行前備註 / 清單（每行一項）</label>
-          <textarea id="todoNotes" rows="3" placeholder="訂高鐵票&#10;帶厚外套&#10;預約餐廳"></textarea>
+          <label for="todoNotes">Checklist / Notes (one per line)</label>
+          <textarea id="todoNotes" rows="3" placeholder="Book train tickets&#10;Bring warm jackets&#10;Reserve dinner"></textarea>
         </div>
 
         <div class="modal-footer">
-          <button type="button" class="btn btn-ghost" data-close-modal="todoModal">取消</button>
-          <button type="submit" class="btn btn-primary">儲存待辦</button>
+          <button type="button" class="btn btn-ghost" data-close-modal="todoModal">Cancel</button>
+          <button type="submit" class="btn btn-primary">Save Plan</button>
         </div>
       </form>
     </div>
@@ -563,50 +546,50 @@
   <div id="settingsModal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
     <div class="modal-card">
       <div class="modal-header">
-        <h3>情侶設定與雲端同步</h3>
+        <h3>Couple Settings &amp; Backup</h3>
         <button class="modal-close" data-close-modal="settingsModal">✕</button>
       </div>
       <form id="settingsForm" class="modal-body">
         <div class="form-group">
-          <label for="settingSiteTitle">網站標題</label>
-          <input type="text" id="settingSiteTitle" placeholder="我們的小宇宙" />
+          <label for="settingSiteTitle">Site Title</label>
+          <input type="text" id="settingSiteTitle" placeholder="Our Little World" />
         </div>
         <div class="form-row">
           <div class="form-group">
-            <label for="settingPartnerA">暱稱 A</label>
-            <input type="text" id="settingPartnerA" placeholder="小宇" />
+            <label for="settingPartnerA">Partner A</label>
+            <input type="text" id="settingPartnerA" placeholder="KT" />
           </div>
           <div class="form-group">
-            <label for="settingPartnerB">暱稱 B</label>
-            <input type="text" id="settingPartnerB" placeholder="小晴" />
+            <label for="settingPartnerB">Partner B</label>
+            <input type="text" id="settingPartnerB" placeholder="Zoe" />
           </div>
         </div>
         <div class="form-group">
-          <label for="settingAnniversary">交往紀念日</label>
+          <label for="settingAnniversary">Anniversary Date</label>
           <input type="date" id="settingAnniversary" />
         </div>
 
         <hr class="divider" />
 
         <div class="backup-section">
-          <h4>資料備份與還原</h4>
-          <p class="muted-text">可隨時匯出完整 JSON 備份檔案，或從舊備份還原。</p>
+          <h4>Backup &amp; Restore</h4>
+          <p class="muted-text">Export a full JSON snapshot anytime, or restore from a previous backup.</p>
           <div class="backup-actions">
-            <button type="button" class="btn btn-secondary" id="exportDataBtn">⬇️ 匯出完整備份 (.json)</button>
+            <button type="button" class="btn btn-secondary" id="exportDataBtn">⬇️ Export Backup (.json)</button>
             <label class="btn btn-secondary file-btn">
-              ⬆️ 匯入備份
+              ⬆️ Import Backup
               <input type="file" id="importDataInput" accept=".json,application/json,text/plain,*" hidden />
             </label>
           </div>
           <div class="danger-zone">
-            <button type="button" class="btn btn-danger-outline btn-sm" id="resetDemoBtn">重設為範例資料</button>
-            <button type="button" class="btn btn-danger-outline btn-sm" id="clearAllDataBtn">清空全部資料（重新開始）</button>
+            <button type="button" class="btn btn-danger-outline btn-sm" id="resetDemoBtn">Reset Demo Data</button>
+            <button type="button" class="btn btn-danger-outline btn-sm" id="clearAllDataBtn">Clear All Data</button>
           </div>
         </div>
 
         <div class="modal-footer">
-          <button type="button" class="btn btn-ghost" data-close-modal="settingsModal">關閉</button>
-          <button type="submit" class="btn btn-primary">儲存設定</button>
+          <button type="button" class="btn btn-ghost" data-close-modal="settingsModal">Close</button>
+          <button type="submit" class="btn btn-primary">Save Settings</button>
         </div>
       </form>
     </div>
@@ -616,12 +599,10 @@
   <div id="anniversaryModal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
     <div class="modal-card anniv-modal-card">
       <div class="modal-header">
-        <h3>♥ 我們的紀念日</h3>
+        <h3>♥ Our Anniversary</h3>
         <button class="modal-close" data-close-modal="anniversaryModal">✕</button>
       </div>
-      <div class="modal-body anniv-modal-body" id="anniversaryModalBody">
-        <!-- Dynamically populated -->
-      </div>
+      <div class="modal-body anniv-modal-body" id="anniversaryModalBody"></div>
     </div>
   </div>
 
@@ -629,41 +610,41 @@
   <div id="calEventModal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
     <div class="modal-card">
       <div class="modal-header">
-        <h3 id="calEventModalTitle">新增行事曆活動</h3>
+        <h3 id="calEventModalTitle">Add Calendar Event</h3>
         <button class="modal-close" data-close-modal="calEventModal">✕</button>
       </div>
       <form id="calEventForm" class="modal-body">
         <input type="hidden" id="calEventId" />
 
         <div class="form-group">
-          <label for="calEventTitle">活動名稱 *</label>
-          <input type="text" id="calEventTitle" required placeholder="例如：一起吃聖誕大餐、看電影" />
+          <label for="calEventTitle">Event Title *</label>
+          <input type="text" id="calEventTitle" required placeholder="e.g. Christmas Dinner, Movie Night" />
         </div>
 
         <div class="form-row">
           <div class="form-group">
-            <label for="calEventDate">日期 *</label>
+            <label for="calEventDate">Date *</label>
             <input type="date" id="calEventDate" required />
           </div>
           <div class="form-group">
-            <label for="calEventTime">時間（選填，留空為全天）</label>
+            <label for="calEventTime">Time (leave blank for all-day)</label>
             <input type="time" id="calEventTime" />
           </div>
         </div>
 
         <div class="form-group">
-          <label for="calEventLocation">地點（選填）</label>
-          <input type="text" id="calEventLocation" placeholder="例如：信義威秀、淡水老街" />
+          <label for="calEventLocation">Location (optional)</label>
+          <input type="text" id="calEventLocation" placeholder="e.g. Taipei 101" />
         </div>
 
         <div class="form-group">
-          <label for="calEventNote">備註</label>
-          <textarea id="calEventNote" rows="3" placeholder="訂位資訊、集合地點或提醒事項..."></textarea>
+          <label for="calEventNote">Notes</label>
+          <textarea id="calEventNote" rows="3" placeholder="Reservation details or reminders..."></textarea>
         </div>
 
         <div class="modal-footer">
-          <button type="button" class="btn btn-ghost" data-close-modal="calEventModal">取消</button>
-          <button type="submit" class="btn btn-primary">儲存活動</button>
+          <button type="button" class="btn btn-ghost" data-close-modal="calEventModal">Cancel</button>
+          <button type="submit" class="btn btn-primary">Save Event</button>
         </div>
       </form>
     </div>
@@ -673,42 +654,42 @@
   <div id="gcalSyncModal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
     <div class="modal-card">
       <div class="modal-header">
-        <h3>🔄 同步與匯入 Google 日曆</h3>
+        <h3>🔄 Sync Google Calendar</h3>
         <button class="modal-close" data-close-modal="gcalSyncModal">✕</button>
       </div>
       <div class="modal-body">
         <div class="backup-section">
-          <h4>方式 1：貼上 Google 日曆 iCal 私密網址（推薦，可隨時一鍵重整同步）</h4>
+          <h4>Option 1: Paste Google Calendar Secret iCal URL (.ics)</h4>
           <p class="muted-text" style="margin-bottom:10px;">
-            開啟電腦版 Google 日曆 → 左側日曆旁「⋮」→「設定和共用」→ 拉到最下方「整合日曆」→ 複製<strong>「iCal 格式的私密網址」</strong>（`.ics` 結尾）貼在下面：
+            In Google Calendar → Settings → Select your calendar → Integrate calendar → copy <strong>"Secret address in iCal format"</strong>:
           </p>
           <div class="form-group" style="margin-bottom:8px;">
-            <label for="gcalUrlA">日曆 1（例如 KT 的 Google 日曆 .ics 網址）</label>
+            <label for="gcalUrlA">Calendar 1 (.ics URL)</label>
             <input type="url" id="gcalUrlA" placeholder="https://calendar.google.com/calendar/ical/.../basic.ics" />
           </div>
           <div class="form-group" style="margin-bottom:10px;">
-            <label for="gcalUrlB">日曆 2（選填，例如 Zoe 的 Google 日曆 .ics 網址）</label>
+            <label for="gcalUrlB">Calendar 2 (optional .ics URL)</label>
             <input type="url" id="gcalUrlB" placeholder="https://calendar.google.com/calendar/ical/.../basic.ics" />
           </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap;">
-            <button type="button" class="btn btn-primary" id="runGcalSyncBtn">🔄 儲存並立即同步</button>
-            <button type="button" class="btn btn-danger-outline btn-sm" id="clearGcalEventsBtn">清除已同步的 Google 活動</button>
+            <button type="button" class="btn btn-primary" id="runGcalSyncBtn">🔄 Save &amp; Sync Now</button>
+            <button type="button" class="btn btn-danger-outline btn-sm" id="clearGcalEventsBtn">Clear Synced Events</button>
           </div>
         </div>
 
         <hr class="divider" />
 
         <div class="backup-section">
-          <h4>方式 2：直接匯入 `.ics` 日曆檔案（Google / Apple 日曆皆支援）</h4>
-          <p class="muted-text" style="margin-bottom:10px;">如果不想貼網址，也可以直接匯入從 Google 日曆或 iPhone 匯出的 `.ics` 檔案。</p>
+          <h4>Option 2: Import an .ics File (Google / Apple Calendar)</h4>
+          <p class="muted-text" style="margin-bottom:10px;">Upload an exported `.ics` calendar file directly.</p>
           <label class="btn btn-secondary file-btn">
-            📂 選擇 .ics 檔案匯入
+            📂 Import .ics File
             <input type="file" id="importIcsInput" accept=".ics,text/calendar" hidden />
           </label>
         </div>
 
         <div class="modal-footer">
-          <button type="button" class="btn btn-ghost" data-close-modal="gcalSyncModal">關閉</button>
+          <button type="button" class="btn btn-ghost" data-close-modal="gcalSyncModal">Close</button>
         </div>
       </div>
     </div>
@@ -716,8 +697,8 @@
 
   <!-- Photo Lightbox -->
   <div id="lightbox" class="lightbox hidden" role="dialog" aria-modal="true">
-    <button class="lightbox-close" id="lightboxClose" aria-label="關閉">✕</button>
-    <button class="lightbox-nav lightbox-prev" id="lightboxPrev" aria-label="上一張">‹</button>
+    <button class="lightbox-close" id="lightboxClose" aria-label="Close">✕</button>
+    <button class="lightbox-nav lightbox-prev" id="lightboxPrev" aria-label="Previous">‹</button>
     <div class="lightbox-stage">
       <img id="lightboxImg" src="" alt="" />
       <div class="lightbox-meta">
@@ -725,11 +706,11 @@
         <div class="lightbox-sub">
           <span id="lightboxDate"></span>
           <button class="btn-link light-link hidden" id="lightboxPlaceLink"></button>
-          <button class="btn-link danger-link" id="lightboxDeleteBtn">刪除照片</button>
+          <button class="btn-link danger-link" id="lightboxDeleteBtn">Delete Photo</button>
         </div>
       </div>
     </div>
-    <button class="lightbox-nav lightbox-next" id="lightboxNext" aria-label="下一張">›</button>
+    <button class="lightbox-nav lightbox-next" id="lightboxNext" aria-label="Next">›</button>
   </div>
 
   <!-- Toast Notification -->
@@ -738,9 +719,9 @@
   <!-- Leaflet JS -->
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
   <!-- App Scripts -->
-  <script src="db.js?v=10"></script>
-  <script src="sample-data.js?v=10"></script>
-  <script src="custom-map.js?v=10"></script>
-  <script src="app.js?v=10"></script>
+  <script src="db.js?v=11"></script>
+  <script src="sample-data.js?v=11"></script>
+  <script src="custom-map.js?v=11"></script>
+  <script src="app.js?v=11"></script>
 </body>
 </html>

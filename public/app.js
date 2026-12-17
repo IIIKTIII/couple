@@ -102,6 +102,22 @@
     );
   }
 
+  const CAT_LABELS = {
+    '旅行': 'Travel',
+    '美食': 'Food',
+    '約會': 'Dates',
+    '日常': 'Daily',
+    '紀念日': 'Milestone',
+    '體驗': 'Activity',
+    '咖啡廳': 'Cafe',
+    '夜景': 'Night View',
+    '其他': 'Other',
+  };
+
+  function catLabel(cat = '') {
+    return CAT_LABELS[cat] || cat || 'Memory';
+  }
+
   function starsHtml(rating = 5) {
     const r = Math.max(1, Math.min(5, Number(rating) || 5));
     return '★'.repeat(r) + '☆'.repeat(5 - r);
@@ -121,7 +137,7 @@
 
   async function pushToCloud() {
     if (!cloudEnabled) return;
-    setSyncBadge('syncing', '同步中...');
+    setSyncBadge('syncing', 'Syncing...');
     try {
       const res = await fetch('/api/sync?action=push', {
         method: 'POST',
@@ -131,10 +147,10 @@
       if (!res.ok) throw new Error('push failed');
       const data = await res.json();
       lastCloudUpdatedAt = data.updatedAt || Date.now();
-      setSyncBadge('synced', '雲端已同步');
+      setSyncBadge('synced', 'Synced');
     } catch (err) {
       console.warn('Cloud push error:', err);
-      setSyncBadge('local', '同步重試中');
+      setSyncBadge('local', 'Retrying');
     }
   }
 
@@ -149,14 +165,14 @@
         lastCloudUpdatedAt = data.updatedAt;
         await window.CoupleDB.saveState(state);
         renderAll();
-        if (showNotice) showToast('已從雲端更新最新回憶 ☁️');
+        if (showNotice) showToast('Synced latest memories from cloud ☁️');
       } else if (!data.state && lastCloudUpdatedAt === 0) {
         // First time cloud is empty: seed with current state
         await pushToCloud();
       } else if (showNotice) {
-        showToast('目前已經是最新狀態 ☁️');
+        showToast('Already up to date ☁️');
       }
-      setSyncBadge('synced', '雲端已同步');
+      setSyncBadge('synced', 'Synced');
     } catch (err) {
       console.warn('Cloud pull error:', err);
     }
@@ -196,7 +212,7 @@
       await pullFromCloud(false);
       startCloudPolling();
     } else {
-      setSyncBadge('local', '本機模式');
+      setSyncBadge('local', 'Local');
     }
   }
 
@@ -242,11 +258,11 @@
       .map((p) => `<option value="${escapeHtml(p.id)}">${p.status === 'wishlist' ? '✨ ' : '♥ '}${escapeHtml(p.name)}</option>`)
       .join('');
 
-    $('#photoPlaceId').innerHTML = `<option value="">不連結地點</option>${options}`;
-    $('#todoPlaceId').innerHTML = `<option value="">不關聯地點</option>${options}`;
+    $('#photoPlaceId').innerHTML = `<option value="">No location linked</option>${options}`;
+    $('#todoPlaceId').innerHTML = `<option value="">No location linked</option>${options}`;
 
     const prevAlbumPlace = $('#albumPlaceFilter').value || 'all';
-    $('#albumPlaceFilter').innerHTML = `<option value="all">所有地點</option>${options}`;
+    $('#albumPlaceFilter').innerHTML = `<option value="all">All Places</option>${options}`;
     if (prevAlbumPlace === 'all' || state.places.some((p) => p.id === prevAlbumPlace)) {
       $('#albumPlaceFilter').value = prevAlbumPlace;
     }
@@ -334,7 +350,7 @@
       xmasEnabled = !xmasEnabled;
       localStorage.setItem(XMAS_STORAGE_KEY, xmasEnabled ? '1' : '0');
       applyXmasUI();
-      showToast(xmasEnabled ? '❄️ 已開啟聖誕飄雪與燈飾' : '已關閉聖誕特效');
+      showToast(xmasEnabled ? '❄️ Christmas snow & lights ON' : 'Christmas effects OFF');
     });
   }
 
@@ -493,11 +509,11 @@
 
     const visitedCount = state.places.filter((p) => p.status === 'visited').length;
     const wishCount = state.places.filter((p) => p.status === 'wishlist').length;
-    $('#mapSubtitle').textContent = `已收集 ${visitedCount} 個回憶足跡 · ${wishCount} 個想去地點`;
+    $('#mapSubtitle').textContent = `${visitedCount} visited · ${wishCount} on wishlist`;
 
     const listEl = $('#placeList');
     if (filtered.length === 0) {
-      listEl.innerHTML = `<div class="empty-state"><div class="empty-emoji">📍</div><p>目前沒有符合條件的地點</p></div>`;
+      listEl.innerHTML = `<div class="empty-state"><div class="empty-emoji">📍</div><p>No matching places yet</p></div>`;
     } else {
       listEl.innerHTML = filtered
         .map((p) => {
@@ -512,9 +528,9 @@
               <div class="place-card-info">
                 <div class="place-card-top">
                   <span class="place-card-title">${escapeHtml(p.name)}</span>
-                  <span class="status-badge ${p.status}">${p.status === 'wishlist' ? '想去' : '已去過'}</span>
+                  <span class="status-badge ${p.status}">${p.status === 'wishlist' ? 'Wishlist' : 'Visited'}</span>
                 </div>
-                <div class="place-card-meta">${escapeHtml(p.city || p.category || '')}${p.date ? ` · ${escapeHtml(p.date)}` : ''}${
+                <div class="place-card-meta">${escapeHtml(p.city || catLabel(p.category))}${p.date ? ` · ${escapeHtml(p.date)}` : ''}${
             photos.length ? ` · 📷 ${photos.length}` : ''
           }</div>
                 ${p.note ? `<p class="place-card-note">${escapeHtml(p.note)}</p>` : ''}
@@ -581,7 +597,7 @@
             )
             .join('')}
          </div>`
-      : `<p class="muted-text" style="margin-bottom:12px;">這個地點還沒有照片，點下方按鈕就能馬上上傳！</p>`;
+      : `<p class="muted-text" style="margin-bottom:12px;">No photos linked to this place yet. Tap below to upload!</p>`;
 
     const tripsHtml = linkedTrips.length
       ? linkedTrips
@@ -592,7 +608,7 @@
               <div style="font-weight:600;font-size:0.9rem;">${escapeHtml(tr.title)}</div>
               <div class="muted-text" style="font-size:0.78rem;">${escapeHtml(tr.startDate)}</div>
             </div>
-            <button class="btn btn-secondary btn-sm" data-view-trip-route="${escapeHtml(tr.id)}">看路線</button>
+            <button class="btn btn-secondary btn-sm" data-view-trip-route="${escapeHtml(tr.id)}">Route</button>
           </div>`
           )
           .join('')
@@ -600,12 +616,12 @@
 
     $('#placeDetailContent').innerHTML = `
       <span class="status-badge ${place.status}" style="margin-bottom:8px;display:inline-block;">
-        ${place.status === 'wishlist' ? '✨ 未來想去清單' : '♥ 已去過的回憶'}
+        ${place.status === 'wishlist' ? '✨ Wishlist' : '♥ Visited Memory'}
       </span>
       <h3 class="drawer-title">${escapeHtml(place.name)}</h3>
       <div class="drawer-meta-row">
         ${place.city ? `<span>📍 ${escapeHtml(place.city)}</span>` : ''}
-        ${place.category ? `<span>🏷️ ${escapeHtml(place.category)}</span>` : ''}
+        ${place.category ? `<span>🏷️ ${escapeHtml(catLabel(place.category))}</span>` : ''}
         ${place.date ? `<span>📅 ${escapeHtml(place.date)}</span>` : ''}
         <span style="color:var(--gold);">${starsHtml(place.rating)}</span>
       </div>
@@ -613,25 +629,25 @@
       ${place.note ? `<div class="drawer-note-box">${escapeHtml(place.note)}</div>` : ''}
 
       <div class="drawer-section-title">
-        <span>📷 地點照片 (${photos.length})</span>
-        <button class="btn-link" id="drawerAddPhotoBtn">+ 新增照片到這裡</button>
+        <span>📷 Photos (${photos.length})</span>
+        <button class="btn-link" id="drawerAddPhotoBtn">+ Add Photos</button>
       </div>
       ${photosHtml}
 
       ${
         linkedTrips.length
-          ? `<div class="drawer-section-title"><span>📖 相關行程記錄 (${linkedTrips.length})</span></div>${tripsHtml}`
+          ? `<div class="drawer-section-title"><span>📖 Linked Trips (${linkedTrips.length})</span></div>${tripsHtml}`
           : ''
       }
 
       <div class="drawer-actions">
         ${
           place.status === 'wishlist'
-            ? `<button class="btn btn-primary btn-sm" id="drawerMarkVisitedBtn">♥ 標記為已去過</button>`
+            ? `<button class="btn btn-primary btn-sm" id="drawerMarkVisitedBtn">♥ Mark Visited</button>`
             : ''
         }
-        <button class="btn btn-secondary btn-sm" id="drawerEditPlaceBtn">✏️ 編輯地點</button>
-        <button class="btn btn-danger-outline btn-sm" id="drawerDeletePlaceBtn">🗑️ 刪除</button>
+        <button class="btn btn-secondary btn-sm" id="drawerEditPlaceBtn">✏️ Edit</button>
+        <button class="btn btn-danger-outline btn-sm" id="drawerDeletePlaceBtn">🗑️ Delete</button>
       </div>
     `;
 
@@ -926,7 +942,7 @@
 
     const container = $('#tripList');
     if (list.length === 0) {
-      container.innerHTML = `<div class="empty-state"><div class="empty-emoji">📖</div><p>還沒有行程記錄，點右上角寫下第一趟約會故事吧！</p></div>`;
+      container.innerHTML = `<div class="empty-state"><div class="empty-emoji">📖</div><p>No trip journals yet — write your first story together!</p></div>`;
       return;
     }
 
@@ -935,7 +951,7 @@
         const dateRange =
           trip.endDate && trip.endDate !== trip.startDate
             ? `${trip.startDate} ~ ${trip.endDate}`
-            : trip.startDate || '未設定日期';
+            : trip.startDate || 'No date set';
 
         const coverHtml = trip.coverUrl
           ? `<img class="trip-cover" src="${trip.coverUrl}" alt="${escapeHtml(trip.title)}" />`
@@ -983,13 +999,13 @@
                 <div>
                   ${
                     hasMapStops
-                      ? `<button class="btn btn-secondary btn-sm" data-route-trip="${escapeHtml(trip.id)}">🗺️ 在地圖上看路線</button>`
-                      : `<span class="muted-text" style="font-size:0.78rem;">未連結地圖站點</span>`
+                      ? `<button class="btn btn-secondary btn-sm" data-route-trip="${escapeHtml(trip.id)}">🗺️ View Route</button>`
+                      : `<span class="muted-text" style="font-size:0.78rem;">No map stops linked</span>`
                   }
                 </div>
                 <div style="display:flex;gap:6px;">
-                  <button class="btn btn-ghost btn-sm" data-edit-trip="${escapeHtml(trip.id)}">編輯</button>
-                  <button class="btn btn-danger-outline btn-sm" data-delete-trip="${escapeHtml(trip.id)}">刪除</button>
+                  <button class="btn btn-ghost btn-sm" data-edit-trip="${escapeHtml(trip.id)}">Edit</button>
+                  <button class="btn btn-danger-outline btn-sm" data-delete-trip="${escapeHtml(trip.id)}">Delete</button>
                 </div>
               </div>
             </div>
@@ -1127,7 +1143,7 @@
     const grid = $('#albumGrid');
 
     if (filtered.length === 0) {
-      grid.innerHTML = `<div class="empty-state"><div class="empty-emoji">📷</div><p>這個分類還沒有照片，快上傳兩人的甜蜜合照吧！</p></div>`;
+      grid.innerHTML = `<div class="empty-state"><div class="empty-emoji">📷</div><p>No photos in this category yet — upload your favorite moments!</p></div>`;
       return;
     }
 
@@ -1137,10 +1153,10 @@
         return `
           <article class="polaroid-card">
             <div class="polaroid-img-wrap" data-album-idx="${idx}">
-              <img src="${ph.dataUrl}" alt="${escapeHtml(ph.caption || '回憶照片')}" loading="lazy" />
-              <span class="polaroid-cat">${escapeHtml(ph.category || '日常')}</span>
+              <img src="${ph.dataUrl}" alt="${escapeHtml(ph.caption || 'Memory photo')}" loading="lazy" />
+              <span class="polaroid-cat">${escapeHtml(catLabel(ph.category))}</span>
             </div>
-            <p class="polaroid-caption">${escapeHtml(ph.caption || '未命名回憶')}</p>
+            <p class="polaroid-caption">${escapeHtml(ph.caption || 'Untitled Memory')}</p>
             <div class="polaroid-meta">
               <span>${escapeHtml(ph.date || '')}</span>
               ${
@@ -1148,7 +1164,7 @@
                   ? `<button type="button" class="stop-place-chip" data-jump-place="${escapeHtml(place.id)}">📍 ${escapeHtml(
                       place.name
                     )}</button>`
-                  : `<span>無地點標記</span>`
+                  : `<span>No location</span>`
               }
             </div>
           </article>
@@ -1253,8 +1269,8 @@
 
     $('#todoSummaryBar').innerHTML = `
       <div>
-        <strong>願望達成率 ${pct}%</strong>
-        <span class="muted-text" style="margin-left:10px;">已完成 ${doneCount} / 共 ${total} 項約會計畫</span>
+        <strong>Progress ${pct}%</strong>
+        <span class="muted-text" style="margin-left:10px;">${doneCount} of ${total} plans completed</span>
       </div>
       <div class="progress-track">
         <div class="progress-fill" style="width:${pct}%"></div>
@@ -1270,7 +1286,7 @@
 
     const listEl = $('#todoList');
     if (filtered.length === 0) {
-      listEl.innerHTML = `<div class="empty-state"><div class="empty-emoji">✨</div><p>目前沒有符合條件的待辦行程，快寫下想一起去的下一站！</p></div>`;
+      listEl.innerHTML = `<div class="empty-state"><div class="empty-emoji">✨</div><p>No date plans here yet — add your next adventure together!</p></div>`;
       return;
     }
 
@@ -1285,14 +1301,14 @@
         return `
           <article class="todo-card ${td.done ? 'done' : ''}">
             <div class="todo-card-top">
-              <button type="button" class="todo-checkbox" data-toggle-todo="${escapeHtml(td.id)}" title="切換完成狀態">
+              <button type="button" class="todo-checkbox" data-toggle-todo="${escapeHtml(td.id)}" title="Toggle completed">
                 ${td.done ? '✓' : ''}
               </button>
               <div style="flex:1;">
                 <div class="todo-title">${escapeHtml(td.title)}</div>
                 <div class="place-card-meta" style="margin-top:4px;display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
-                  <span>🏷️ ${escapeHtml(td.category || '約會')}</span>
-                  ${td.targetDate ? `<span>📅 預計 ${escapeHtml(td.targetDate)}</span>` : ''}
+                  <span>🏷️ ${escapeHtml(catLabel(td.category || '約會'))}</span>
+                  ${td.targetDate ? `<span>📅 ${escapeHtml(td.targetDate)}</span>` : ''}
                   ${
                     place
                       ? `<button type="button" class="stop-place-chip" data-jump-place="${escapeHtml(
@@ -1306,11 +1322,11 @@
             ${notesHtml}
             <div class="todo-footer">
               <button type="button" class="btn btn-secondary btn-sm" data-convert-todo="${escapeHtml(td.id)}">
-                📖 完成並寫成行程記錄
+                📖 Complete &amp; Journal
               </button>
               <div style="display:flex;gap:6px;">
-                <button type="button" class="btn btn-ghost btn-sm" data-edit-todo="${escapeHtml(td.id)}">編輯</button>
-                <button type="button" class="btn btn-danger-outline btn-sm" data-delete-todo="${escapeHtml(td.id)}">刪除</button>
+                <button type="button" class="btn btn-ghost btn-sm" data-edit-todo="${escapeHtml(td.id)}">Edit</button>
+                <button type="button" class="btn btn-danger-outline btn-sm" data-delete-todo="${escapeHtml(td.id)}">Delete</button>
               </div>
             </div>
           </article>
@@ -1487,7 +1503,11 @@
     if (!gridEl) return;
 
     const mapByDate = getCalendarItemsByDate();
-    $('#calMonthTitle').textContent = `${calYear} 年 ${calMonth + 1} 月`;
+    const monthNames = [
+      'January', 'February', 'March', 'April', 'May', 'June',
+      'July', 'August', 'September', 'October', 'November', 'December',
+    ];
+    $('#calMonthTitle').textContent = `${monthNames[calMonth]} ${calYear}`;
 
     const firstDay = new Date(calYear, calMonth, 1);
     const startWeekday = firstDay.getDay(); // 0=Sun
@@ -1544,11 +1564,11 @@
   function renderCalendarAgenda(mapByDate) {
     const items = mapByDate.get(calSelectedDate) || [];
     $('#calSelectedDateTitle').textContent = calSelectedDate;
-    $('#calSelectedDateSub').textContent = items.length ? `這天共有 ${items.length} 項行程與活動` : '這天還沒有安排活動';
+    $('#calSelectedDateSub').textContent = items.length ? `${items.length} event${items.length > 1 ? 's' : ''} scheduled` : 'No events scheduled';
 
     const listEl = $('#calAgendaList');
     if (!items.length) {
-      listEl.innerHTML = `<div class="empty-state" style="padding:32px 14px;"><div class="empty-emoji">🌙</div><p>這天是空檔，點右上角「+ 新增」排個約會吧！</p></div>`;
+      listEl.innerHTML = `<div class="empty-state" style="padding:32px 14px;"><div class="empty-emoji">🌙</div><p>Free day! Tap "+ Add" to plan something special.</p></div>`;
       return;
     }
 
@@ -1562,16 +1582,16 @@
               <span class="agenda-badge">${escapeHtml(item.source)}</span>
             </div>
             <div class="agenda-meta">
-              ${item.time ? `<span>🕒 ${escapeHtml(item.time)}</span>` : '<span>🕒 全天</span>'}
+              ${item.time ? `<span>🕒 ${escapeHtml(item.time)}</span>` : '<span>🕒 All Day</span>'}
               ${item.location ? `<span>📍 ${escapeHtml(item.location)}</span>` : ''}
             </div>
             ${item.note ? `<p class="agenda-note">${escapeHtml(item.note)}</p>` : ''}
             <div class="agenda-actions">
-              <a class="btn btn-secondary btn-sm" href="${gcalHref}" target="_blank" rel="noopener noreferrer" style="text-decoration:none;">📅 加到 Google 日曆</a>
+              <a class="btn btn-secondary btn-sm" href="${gcalHref}" target="_blank" rel="noopener noreferrer" style="text-decoration:none;">📅 Add to Google Cal</a>
               ${
                 item.editable
-                  ? `<button type="button" class="btn btn-ghost btn-sm" data-edit-calevent="${escapeHtml(item.id)}">編輯</button>
-                     <button type="button" class="btn btn-danger-outline btn-sm" data-delete-calevent="${escapeHtml(item.id)}">刪除</button>`
+                  ? `<button type="button" class="btn btn-ghost btn-sm" data-edit-calevent="${escapeHtml(item.id)}">Edit</button>
+                     <button type="button" class="btn btn-danger-outline btn-sm" data-delete-calevent="${escapeHtml(item.id)}">Delete</button>`
                   : ''
               }
             </div>
@@ -1785,14 +1805,13 @@
     const tripCount = state.trips.length;
     const doneTodoCount = state.todos.filter((t) => t.done).length;
 
-    let daysHtml = `<div class="anniv-days-num">—</div><div class="anniv-sub-meta">尚未設定交往紀念日</div>`;
+    let daysHtml = `<div class="anniv-days-num">—</div><div class="anniv-sub-meta">Anniversary date not set yet</div>`;
     if (s.anniversary) {
       const start = new Date(s.anniversary + 'T00:00:00');
       const now = new Date();
       const todayMidnight = new Date(now.getFullYear(), now.getMonth(), now.getDate());
       const days = Math.max(1, Math.floor((todayMidnight - start) / (1000 * 60 * 60 * 24)) + 1);
 
-      // Next anniversary countdown
       let nextAnniv = new Date(todayMidnight.getFullYear(), start.getMonth(), start.getDate());
       if (nextAnniv < todayMidnight) {
         nextAnniv = new Date(todayMidnight.getFullYear() + 1, start.getMonth(), start.getDate());
@@ -1801,13 +1820,13 @@
       const daysUntilNext = Math.round((nextAnniv - todayMidnight) / (1000 * 60 * 60 * 24));
       const countdownText =
         daysUntilNext === 0
-          ? `🎉 今天就是我們第 ${nextYearNum} 週年紀念日！`
-          : `距離第 ${nextYearNum} 週年還有 ${daysUntilNext} 天`;
+          ? `🎉 Happy Year ${nextYearNum} Anniversary!`
+          : `Year ${nextYearNum} anniversary in ${daysUntilNext} days`;
 
       daysHtml = `
-        <div class="anniv-days-label">已經在一起</div>
-        <div><span class="anniv-days-num">${days}</span><span class="anniv-days-unit">天</span></div>
-        <div class="anniv-sub-meta">起點：${escapeHtml(s.anniversary)} · ${countdownText}</div>
+        <div class="anniv-days-label">Together For</div>
+        <div><span class="anniv-days-num">${days}</span><span class="anniv-days-unit">Days</span></div>
+        <div class="anniv-sub-meta">Since ${escapeHtml(s.anniversary)} · ${countdownText}</div>
       `;
     }
 
@@ -1815,13 +1834,13 @@
       <div class="anniv-couple-names">${escapeHtml(partnerA)}<span>♥</span>${escapeHtml(partnerB)}</div>
       <div class="anniv-days-box">${daysHtml}</div>
       <div class="anniv-stats-grid">
-        <div class="anniv-stat"><strong>${visitedCount}</strong><span>去過地點</span></div>
-        <div class="anniv-stat"><strong>${tripCount}</strong><span>行程記錄</span></div>
-        <div class="anniv-stat"><strong>${photoCount}</strong><span>回憶照片</span></div>
-        <div class="anniv-stat"><strong>${doneTodoCount}</strong><span>達成願望</span></div>
+        <div class="anniv-stat"><strong>${visitedCount}</strong><span>Places</span></div>
+        <div class="anniv-stat"><strong>${tripCount}</strong><span>Trips</span></div>
+        <div class="anniv-stat"><strong>${photoCount}</strong><span>Photos</span></div>
+        <div class="anniv-stat"><strong>${doneTodoCount}</strong><span>Done</span></div>
       </div>
       <div class="modal-footer" style="justify-content:center;border-top:none;padding-top:4px;">
-        <button type="button" class="btn btn-secondary btn-sm" id="annivEditSettingsBtn">✏️ 編輯暱稱與紀念日</button>
+        <button type="button" class="btn btn-secondary btn-sm" id="annivEditSettingsBtn">✏️ Edit Names &amp; Date</button>
       </div>
     `;
 

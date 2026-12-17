@@ -135,31 +135,31 @@
 
   // Key Taiwan city labels for orientation
   const TAIWAN_LABELS = [
-    { name: '台北', lat: 25.04, lng: 121.55 },
-    { name: '基隆', lat: 25.13, lng: 121.74 },
-    { name: '桃園', lat: 24.96, lng: 121.22 },
-    { name: '新竹', lat: 24.80, lng: 120.97 },
-    { name: '宜蘭', lat: 24.75, lng: 121.75 },
-    { name: '台中', lat: 24.15, lng: 120.67 },
-    { name: '南投', lat: 23.91, lng: 120.88 },
-    { name: '花蓮', lat: 23.97, lng: 121.60 },
-    { name: '嘉義', lat: 23.48, lng: 120.45 },
-    { name: '台南', lat: 22.99, lng: 120.21 },
-    { name: '高雄', lat: 22.63, lng: 120.31 },
-    { name: '台東', lat: 22.76, lng: 121.14 },
-    { name: '屏東', lat: 22.40, lng: 120.65 },
-    { name: '澎湖', lat: 23.57, lng: 119.58 },
-    { name: '金門', lat: 24.45, lng: 118.37 },
-    { name: '馬祖', lat: 26.18, lng: 119.95 },
+    { name: 'Taipei', lat: 25.04, lng: 121.55 },
+    { name: 'Keelung', lat: 25.13, lng: 121.74 },
+    { name: 'Taoyuan', lat: 24.96, lng: 121.22 },
+    { name: 'Hsinchu', lat: 24.80, lng: 120.97 },
+    { name: 'Yilan', lat: 24.75, lng: 121.75 },
+    { name: 'Taichung', lat: 24.15, lng: 120.67 },
+    { name: 'Nantou', lat: 23.91, lng: 120.88 },
+    { name: 'Hualien', lat: 23.97, lng: 121.60 },
+    { name: 'Chiayi', lat: 23.48, lng: 120.45 },
+    { name: 'Tainan', lat: 22.99, lng: 120.21 },
+    { name: 'Kaohsiung', lat: 22.63, lng: 120.31 },
+    { name: 'Taitung', lat: 22.76, lng: 121.14 },
+    { name: 'Pingtung', lat: 22.40, lng: 120.65 },
+    { name: 'Penghu', lat: 23.57, lng: 119.58 },
+    { name: 'Kinmen', lat: 24.45, lng: 118.37 },
+    { name: 'Matsu', lat: 26.18, lng: 119.95 },
   ];
 
   const WORLD_LABELS = [
-    { name: '日本', lat: 36.2, lng: 138.2 },
-    { name: '韓國', lat: 36.5, lng: 127.8 },
-    { name: '東南亞', lat: 14.0, lng: 103.5 },
-    { name: '歐洲', lat: 48.8, lng: 10.0 },
-    { name: '北美', lat: 40.0, lng: -100.0 },
-    { name: '澳洲', lat: -25.0, lng: 133.0 },
+    { name: 'Japan', lat: 36.2, lng: 138.2 },
+    { name: 'Korea', lat: 36.5, lng: 127.8 },
+    { name: 'SE Asia', lat: 14.0, lng: 103.5 },
+    { name: 'Europe', lat: 48.8, lng: 10.0 },
+    { name: 'N. America', lat: 40.0, lng: -100.0 },
+    { name: 'Australia', lat: -25.0, lng: 133.0 },
   ];
 
   class CustomVectorMap {
@@ -260,10 +260,10 @@
       const controls = document.createElement('div');
       controls.className = 'custom-map-controls';
       controls.innerHTML = `
-        <button type="button" class="cm-btn" data-cm-act="zoomIn" title="放大">＋</button>
-        <button type="button" class="cm-btn" data-cm-act="zoomOut" title="縮小">－</button>
-        <button type="button" class="cm-btn cm-text-btn" data-cm-act="taiwan" title="回到台灣">台灣</button>
-        <button type="button" class="cm-btn cm-text-btn" data-cm-act="world" title="看世界地圖">世界</button>
+        <button type="button" class="cm-btn" data-cm-act="zoomIn" title="Zoom In">＋</button>
+        <button type="button" class="cm-btn" data-cm-act="zoomOut" title="Zoom Out">－</button>
+        <button type="button" class="cm-btn cm-text-btn" data-cm-act="taiwan" title="Focus Taiwan">TW</button>
+        <button type="button" class="cm-btn cm-text-btn" data-cm-act="world" title="World View">World</button>
       `;
       controls.addEventListener('click', (e) => {
         const btn = e.target.closest('[data-cm-act]');
@@ -280,7 +280,7 @@
       // Decorative compass / watermark
       const badge = document.createElement('div');
       badge.className = 'custom-map-watermark';
-      badge.innerHTML = '🧭 手帳自製地圖 · 離線可用';
+      badge.innerHTML = '🧭 Handcrafted Map · Offline Ready';
       this.container.appendChild(badge);
     }
 
