@@ -280,7 +280,7 @@
       // Decorative compass / watermark
       const badge = document.createElement('div');
       badge.className = 'custom-map-watermark';
-      badge.innerHTML = '🧭 Handcrafted Map · Offline Ready';
+      badge.innerHTML = `${window.UIIcons ? window.UIIcons.icon('compass') : ''} Handcrafted Map · Offline Ready`;
       this.container.appendChild(badge);
     }
 

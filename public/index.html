@@ -15,7 +15,7 @@
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" />
 
   <!-- App CSS -->
-  <link rel="stylesheet" href="styles.css?v=11" />
+  <link rel="stylesheet" href="styles.css?v=12" />
 </head>
 <body class="xmas-on">
   <!-- Christmas Snowfall Overlay -->
@@ -30,7 +30,7 @@
     </div>
     <div class="header-inner">
       <div class="brand" id="brandBtn" title="View Anniversary">
-        <span class="brand-heart" aria-hidden="true">♥</span>
+        <span class="brand-heart" data-icon="heartFill" aria-hidden="true"></span>
         <div class="brand-text">
           <h1 id="siteTitle">Our Little World</h1>
         </div>
@@ -38,43 +38,43 @@
 
       <nav class="main-nav" role="tablist" aria-label="Main Navigation">
         <button class="nav-btn active" data-tab="map" role="tab" aria-selected="true">
-          <span class="nav-icon">🗺️</span>
+          <span class="nav-icon" data-icon="pin"></span>
           <span>Map</span>
           <span class="nav-count" id="countMap">0</span>
         </button>
         <button class="nav-btn" data-tab="trips" role="tab" aria-selected="false">
-          <span class="nav-icon">📖</span>
+          <span class="nav-icon" data-icon="journal"></span>
           <span>Journal</span>
           <span class="nav-count" id="countTrips">0</span>
         </button>
         <button class="nav-btn" data-tab="album" role="tab" aria-selected="false">
-          <span class="nav-icon">📷</span>
+          <span class="nav-icon" data-icon="camera"></span>
           <span>Album</span>
           <span class="nav-count" id="countAlbum">0</span>
         </button>
         <button class="nav-btn" data-tab="todos" role="tab" aria-selected="false">
-          <span class="nav-icon">✨</span>
+          <span class="nav-icon" data-icon="sparkle"></span>
           <span>Plans</span>
           <span class="nav-count" id="countTodos">0</span>
         </button>
         <button class="nav-btn" data-tab="calendar" role="tab" aria-selected="false">
-          <span class="nav-icon">📅</span>
+          <span class="nav-icon" data-icon="calendar"></span>
           <span>Calendar</span>
           <span class="nav-count" id="countCalendar">0</span>
         </button>
       </nav>
 
       <div class="header-actions">
-        <button class="icon-btn xmas-toggle-btn active" id="toggleXmasBtn" title="Toggle Christmas Snow & Lights">❄️</button>
+        <button class="icon-btn xmas-toggle-btn active" id="toggleXmasBtn" title="Toggle Christmas Snow & Lights" data-icon="snow"></button>
         <button class="anniv-btn" id="openAnniversaryBtn" title="Our Anniversary">
-          <span class="anniv-heart">♥</span>
+          <span class="anniv-heart" data-icon="heartFill"></span>
           <span class="anniv-btn-text">Anniversary</span>
         </button>
         <button class="sync-pill" id="syncStatusBtn" title="Click to sync with cloud">
           <span id="syncDot" class="sync-dot local"></span>
           <span id="syncLabel">Local</span>
         </button>
-        <button class="icon-btn" id="openSettingsBtn" title="Settings & Backup">⚙️</button>
+        <button class="icon-btn" id="openSettingsBtn" title="Settings & Backup" data-icon="settings"></button>
       </div>
     </div>
   </header>
@@ -97,13 +97,13 @@
 
           <div class="sidebar-controls">
             <div class="search-box">
-              <span class="search-icon">🔍</span>
+              <span class="search-icon" data-icon="search"></span>
               <input type="text" id="mapSearchInput" placeholder="Search places, cities, notes..." />
             </div>
             <div class="filter-pills" id="mapFilterPills">
               <button class="pill active" data-filter="all">All</button>
-              <button class="pill" data-filter="visited">♥ Visited</button>
-              <button class="pill" data-filter="wishlist">✨ Wishlist</button>
+              <button class="pill" data-filter="visited"><span data-icon="heart"></span> Visited</button>
+              <button class="pill" data-filter="wishlist"><span data-icon="sparkle"></span> Wishlist</button>
             </div>
           </div>
 
@@ -118,13 +118,13 @@
         <!-- Right: Interactive Map Stage -->
         <div class="map-canvas-wrap">
           <div class="map-mode-switcher" id="mapModeSwitcher" role="group" aria-label="Switch map style">
-            <button type="button" class="mode-btn active" data-map-mode="custom">🎨 Journal Map</button>
-            <button type="button" class="mode-btn" data-map-mode="taiwan">🇹🇼 Taiwan</button>
-            <button type="button" class="mode-btn" data-map-mode="osm">🌍 World</button>
+            <button type="button" class="mode-btn active" data-map-mode="custom"><span data-icon="compass"></span> Journal</button>
+            <button type="button" class="mode-btn" data-map-mode="taiwan"><span data-icon="map"></span> Taiwan</button>
+            <button type="button" class="mode-btn" data-map-mode="osm"><span data-icon="globe"></span> World</button>
           </div>
 
           <div id="mapPickBanner" class="map-pick-banner hidden">
-            <span>📍 Tap anywhere on the map to drop a pin</span>
+            <span><span data-icon="pin"></span> Tap anywhere on the map to drop a pin</span>
             <button class="btn btn-ghost btn-sm" id="cancelPickBtn">Cancel</button>
           </div>
 
@@ -132,8 +132,8 @@
           <div id="leafletMap" class="memory-map hidden"></div>
 
           <div class="map-floating-bar">
-            <button class="float-btn" id="pickOnMapBtn" title="Click on map to add a place">📍 Pick on Map</button>
-            <button class="float-btn" id="fitAllPinsBtn" title="Zoom to fit all pins">🗺️ Fit All Pins</button>
+            <button class="float-btn" id="pickOnMapBtn" title="Click on map to add a place"><span data-icon="pin"></span> Pick on Map</button>
+            <button class="float-btn" id="fitAllPinsBtn" title="Zoom to fit all pins"><span data-icon="compass"></span> Fit All Pins</button>
           </div>
 
           <div id="placeDetailDrawer" class="place-drawer hidden" aria-hidden="true">
@@ -157,7 +157,7 @@
 
         <div class="toolbar-row">
           <div class="search-box">
-            <span class="search-icon">🔍</span>
+            <span class="search-icon" data-icon="search"></span>
             <input type="text" id="tripSearchInput" placeholder="Search trips, stops, moods..." />
           </div>
           <select id="tripSortSelect" class="select-input">
@@ -184,11 +184,11 @@
         <div class="toolbar-row">
           <div class="filter-pills" id="albumCategoryPills">
             <button class="pill active" data-cat="all">All</button>
-            <button class="pill" data-cat="旅行">✈️ Travel</button>
-            <button class="pill" data-cat="美食">🍜 Food</button>
-            <button class="pill" data-cat="約會">💐 Dates</button>
-            <button class="pill" data-cat="日常">☀️ Daily</button>
-            <button class="pill" data-cat="紀念日">🎂 Milestone</button>
+            <button class="pill" data-cat="旅行"><span data-icon="plane"></span> Travel</button>
+            <button class="pill" data-cat="美食"><span data-icon="food"></span> Food</button>
+            <button class="pill" data-cat="約會"><span data-icon="flower"></span> Dates</button>
+            <button class="pill" data-cat="日常"><span data-icon="sun"></span> Daily</button>
+            <button class="pill" data-cat="紀念日"><span data-icon="gift"></span> Milestone</button>
           </div>
           <select id="albumPlaceFilter" class="select-input">
             <option value="all">All Places</option>
@@ -220,10 +220,10 @@
           </div>
           <div class="filter-pills" id="todoCategoryPills">
             <button class="pill active" data-cat="all">All Types</button>
-            <button class="pill" data-cat="旅行">✈️ Travel</button>
-            <button class="pill" data-cat="美食">🍜 Food</button>
-            <button class="pill" data-cat="約會">💐 Dates</button>
-            <button class="pill" data-cat="體驗">🎡 Activity</button>
+            <button class="pill" data-cat="旅行"><span data-icon="plane"></span> Travel</button>
+            <button class="pill" data-cat="美食"><span data-icon="food"></span> Food</button>
+            <button class="pill" data-cat="約會"><span data-icon="flower"></span> Dates</button>
+            <button class="pill" data-cat="體驗"><span data-icon="ticket"></span> Activity</button>
           </div>
         </div>
 
@@ -240,7 +240,7 @@
             <p class="muted-text">Trips, date plans, and Google Calendar events in one place</p>
           </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap;">
-            <button class="btn btn-secondary" id="openGcalSyncBtn">🔄 Sync Google Calendar</button>
+            <button class="btn btn-secondary" id="openGcalSyncBtn"><span data-icon="sync"></span> Sync Google Calendar</button>
             <button class="btn btn-primary" id="addCalEventBtn">+ Add Event</button>
           </div>
         </div>
@@ -313,8 +313,8 @@
           <div class="form-group">
             <label for="placeStatus">Status *</label>
             <select id="placeStatus">
-              <option value="visited">♥ Visited Memory</option>
-              <option value="wishlist">✨ Wishlist</option>
+              <option value="visited">Visited Memory</option>
+              <option value="wishlist">Wishlist</option>
             </select>
           </div>
         </div>
@@ -346,12 +346,12 @@
           <div class="form-group">
             <label for="placeCategory">Category</label>
             <select id="placeCategory">
-              <option value="旅行">✈️ Travel</option>
-              <option value="美食">🍜 Food &amp; Dining</option>
-              <option value="約會">💐 Date Spot</option>
-              <option value="咖啡廳">☕ Cafe</option>
-              <option value="夜景">🌙 Night View</option>
-              <option value="其他">📍 Other</option>
+              <option value="旅行">Travel</option>
+              <option value="美食">Food &amp; Dining</option>
+              <option value="約會">Date Spot</option>
+              <option value="咖啡廳">Cafe</option>
+              <option value="夜景">Night View</option>
+              <option value="其他">Other</option>
             </select>
           </div>
           <div class="form-group">
@@ -458,11 +458,11 @@
           <div class="form-group">
             <label for="photoCategory">Category</label>
             <select id="photoCategory">
-              <option value="旅行">✈️ Travel</option>
-              <option value="美食">🍜 Food</option>
-              <option value="約會">💐 Dates</option>
-              <option value="日常">☀️ Daily</option>
-              <option value="紀念日">🎂 Milestone</option>
+              <option value="旅行">Travel</option>
+              <option value="美食">Food</option>
+              <option value="約會">Dates</option>
+              <option value="日常">Daily</option>
+              <option value="紀念日">Milestone</option>
             </select>
           </div>
           <div class="form-group">
@@ -510,10 +510,10 @@
           <div class="form-group">
             <label for="todoCategory">Category</label>
             <select id="todoCategory">
-              <option value="旅行">✈️ Travel</option>
-              <option value="美食">🍜 Food</option>
-              <option value="約會">💐 Dates</option>
-              <option value="體驗">🎡 Activity</option>
+              <option value="旅行">Travel</option>
+              <option value="美食">Food</option>
+              <option value="約會">Dates</option>
+              <option value="體驗">Activity</option>
             </select>
           </div>
           <div class="form-group">
@@ -575,9 +575,9 @@
           <h4>Backup &amp; Restore</h4>
           <p class="muted-text">Export a full JSON snapshot anytime, or restore from a previous backup.</p>
           <div class="backup-actions">
-            <button type="button" class="btn btn-secondary" id="exportDataBtn">⬇️ Export Backup (.json)</button>
+            <button type="button" class="btn btn-secondary" id="exportDataBtn"><span data-icon="download"></span> Export Backup (.json)</button>
             <label class="btn btn-secondary file-btn">
-              ⬆️ Import Backup
+              <span data-icon="upload"></span> Import Backup
               <input type="file" id="importDataInput" accept=".json,application/json,text/plain,*" hidden />
             </label>
           </div>
@@ -599,7 +599,7 @@
   <div id="anniversaryModal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
     <div class="modal-card anniv-modal-card">
       <div class="modal-header">
-        <h3>♥ Our Anniversary</h3>
+        <h3><span data-icon="heartFill" style="color:var(--rose);"></span> Our Anniversary</h3>
         <button class="modal-close" data-close-modal="anniversaryModal">✕</button>
       </div>
       <div class="modal-body anniv-modal-body" id="anniversaryModalBody"></div>
@@ -654,7 +654,7 @@
   <div id="gcalSyncModal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
     <div class="modal-card">
       <div class="modal-header">
-        <h3>🔄 Sync Google Calendar</h3>
+        <h3><span data-icon="sync"></span> Sync Google Calendar</h3>
         <button class="modal-close" data-close-modal="gcalSyncModal">✕</button>
       </div>
       <div class="modal-body">
@@ -672,7 +672,7 @@
             <input type="url" id="gcalUrlB" placeholder="https://calendar.google.com/calendar/ical/.../basic.ics" />
           </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap;">
-            <button type="button" class="btn btn-primary" id="runGcalSyncBtn">🔄 Save &amp; Sync Now</button>
+            <button type="button" class="btn btn-primary" id="runGcalSyncBtn"><span data-icon="sync"></span> Save &amp; Sync Now</button>
             <button type="button" class="btn btn-danger-outline btn-sm" id="clearGcalEventsBtn">Clear Synced Events</button>
           </div>
         </div>
@@ -683,7 +683,7 @@
           <h4>Option 2: Import an .ics File (Google / Apple Calendar)</h4>
           <p class="muted-text" style="margin-bottom:10px;">Upload an exported `.ics` calendar file directly.</p>
           <label class="btn btn-secondary file-btn">
-            📂 Import .ics File
+            <span data-icon="file"></span> Import .ics File
             <input type="file" id="importIcsInput" accept=".ics,text/calendar" hidden />
           </label>
         </div>
@@ -719,9 +719,10 @@
   <!-- Leaflet JS -->
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
   <!-- App Scripts -->
-  <script src="db.js?v=11"></script>
-  <script src="sample-data.js?v=11"></script>
-  <script src="custom-map.js?v=11"></script>
-  <script src="app.js?v=11"></script>
+  <script src="icons.js?v=12"></script>
+  <script src="db.js?v=12"></script>
+  <script src="sample-data.js?v=12"></script>
+  <script src="custom-map.js?v=12"></script>
+  <script src="app.js?v=12"></script>
 </body>
 </html>

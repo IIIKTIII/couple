@@ -78,6 +78,50 @@ button {
   font-size: 0.9rem;
 }
 
+/* ==================== MINIMALIST CUTE SVG ICONS ==================== */
+.ui-icon {
+  width: 15px;
+  height: 15px;
+  display: inline-block;
+  vertical-align: -0.18em;
+  flex-shrink: 0;
+}
+
+.nav-icon .ui-icon {
+  width: 17px;
+  height: 17px;
+  vertical-align: -0.22em;
+}
+
+.brand-heart .ui-icon {
+  width: 17px;
+  height: 17px;
+}
+
+.icon-btn .ui-icon {
+  width: 18px;
+  height: 18px;
+}
+
+.anniv-heart .ui-icon {
+  width: 13px;
+  height: 13px;
+}
+
+.empty-emoji .ui-icon {
+  width: 34px;
+  height: 34px;
+  color: var(--rose);
+  opacity: 0.72;
+}
+
+.pill, .mode-btn, .float-btn, .stop-place-chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+}
+
 /* ==================== COUPLE PASSCODE LOCK OVERLAY ==================== */
 .lock-screen {
   position: fixed;

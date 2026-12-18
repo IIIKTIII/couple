@@ -114,6 +114,10 @@
     '其他': 'Other',
   };
 
+  function ico(name) {
+    return window.UIIcons ? window.UIIcons.icon(name) : '';
+  }
+
   function catLabel(cat = '') {
     return CAT_LABELS[cat] || cat || 'Memory';
   }
@@ -200,6 +204,7 @@
       await window.CoupleDB.saveState(state);
     }
 
+    if (window.UIIcons) window.UIIcons.hydrateStaticIcons();
     initCustomVectorMap();
     initChristmasSnow();
     bindEvents();
@@ -513,14 +518,14 @@
 
     const listEl = $('#placeList');
     if (filtered.length === 0) {
-      listEl.innerHTML = `<div class="empty-state"><div class="empty-emoji">📍</div><p>No matching places yet</p></div>`;
+      listEl.innerHTML = `<div class="empty-state"><div class="empty-emoji">${ico('pin')}</div><p>No matching places yet</p></div>`;
     } else {
       listEl.innerHTML = filtered
         .map((p) => {
           const photos = getPhotosByPlaceId(p.id);
           const thumbHtml = photos.length
             ? `<img class="place-thumb" src="${photos[0].dataUrl}" alt="${escapeHtml(p.name)}" />`
-            : `<div class="place-thumb">${p.status === 'wishlist' ? '✨' : '📍'}</div>`;
+            : `<div class="place-thumb">${ico(p.status === 'wishlist' ? 'sparkle' : 'pin')}</div>`;
 
           return `
             <article class="place-card ${selectedPlaceId === p.id ? 'selected' : ''}" data-place-id="${escapeHtml(p.id)}">
@@ -531,7 +536,7 @@
                   <span class="status-badge ${p.status}">${p.status === 'wishlist' ? 'Wishlist' : 'Visited'}</span>
                 </div>
                 <div class="place-card-meta">${escapeHtml(p.city || catLabel(p.category))}${p.date ? ` · ${escapeHtml(p.date)}` : ''}${
-            photos.length ? ` · 📷 ${photos.length}` : ''
+            photos.length ? ` · ${ico('camera')} ${photos.length}` : ''
           }</div>
                 ${p.note ? `<p class="place-card-note">${escapeHtml(p.note)}</p>` : ''}
               </div>
@@ -615,39 +620,39 @@
       : '';
 
     $('#placeDetailContent').innerHTML = `
-      <span class="status-badge ${place.status}" style="margin-bottom:8px;display:inline-block;">
-        ${place.status === 'wishlist' ? '✨ Wishlist' : '♥ Visited Memory'}
+      <span class="status-badge ${place.status}" style="margin-bottom:8px;display:inline-flex;align-items:center;gap:4px;">
+        ${ico(place.status === 'wishlist' ? 'sparkle' : 'heartFill')} ${place.status === 'wishlist' ? 'Wishlist' : 'Visited Memory'}
       </span>
       <h3 class="drawer-title">${escapeHtml(place.name)}</h3>
       <div class="drawer-meta-row">
-        ${place.city ? `<span>📍 ${escapeHtml(place.city)}</span>` : ''}
-        ${place.category ? `<span>🏷️ ${escapeHtml(catLabel(place.category))}</span>` : ''}
-        ${place.date ? `<span>📅 ${escapeHtml(place.date)}</span>` : ''}
+        ${place.city ? `<span>${ico('pin')} ${escapeHtml(place.city)}</span>` : ''}
+        ${place.category ? `<span>${ico('tag')} ${escapeHtml(catLabel(place.category))}</span>` : ''}
+        ${place.date ? `<span>${ico('calendar')} ${escapeHtml(place.date)}</span>` : ''}
         <span style="color:var(--gold);">${starsHtml(place.rating)}</span>
       </div>
 
       ${place.note ? `<div class="drawer-note-box">${escapeHtml(place.note)}</div>` : ''}
 
       <div class="drawer-section-title">
-        <span>📷 Photos (${photos.length})</span>
+        <span>${ico('camera')} Photos (${photos.length})</span>
         <button class="btn-link" id="drawerAddPhotoBtn">+ Add Photos</button>
       </div>
       ${photosHtml}
 
       ${
         linkedTrips.length
-          ? `<div class="drawer-section-title"><span>📖 Linked Trips (${linkedTrips.length})</span></div>${tripsHtml}`
+          ? `<div class="drawer-section-title"><span>${ico('journal')} Linked Trips (${linkedTrips.length})</span></div>${tripsHtml}`
           : ''
       }
 
       <div class="drawer-actions">
         ${
           place.status === 'wishlist'
-            ? `<button class="btn btn-primary btn-sm" id="drawerMarkVisitedBtn">♥ Mark Visited</button>`
+            ? `<button class="btn btn-primary btn-sm" id="drawerMarkVisitedBtn">${ico('heartFill')} Mark Visited</button>`
             : ''
         }
-        <button class="btn btn-secondary btn-sm" id="drawerEditPlaceBtn">✏️ Edit</button>
-        <button class="btn btn-danger-outline btn-sm" id="drawerDeletePlaceBtn">🗑️ Delete</button>
+        <button class="btn btn-secondary btn-sm" id="drawerEditPlaceBtn">${ico('edit')} Edit</button>
+        <button class="btn btn-danger-outline btn-sm" id="drawerDeletePlaceBtn">${ico('trash')} Delete</button>
       </div>
     `;
 
@@ -942,7 +947,7 @@
 
     const container = $('#tripList');
     if (list.length === 0) {
-      container.innerHTML = `<div class="empty-state"><div class="empty-emoji">📖</div><p>No trip journals yet — write your first story together!</p></div>`;
+      container.innerHTML = `<div class="empty-state"><div class="empty-emoji">${ico('journal')}</div><p>No trip journals yet — write your first story together!</p></div>`;
       return;
     }
 
@@ -955,7 +960,7 @@
 
         const coverHtml = trip.coverUrl
           ? `<img class="trip-cover" src="${trip.coverUrl}" alt="${escapeHtml(trip.title)}" />`
-          : `<div class="trip-cover" style="display:grid;place-items:center;font-size:2.6rem;">🧳</div>`;
+          : `<div class="trip-cover" style="display:grid;place-items:center;">${ico('plane')}</div>`;
 
         const stopsHtml =
           trip.stops && trip.stops.length
@@ -972,7 +977,7 @@
                             place
                               ? `<button type="button" class="stop-place-chip" data-jump-place="${escapeHtml(
                                   place.id
-                                )}">📍 ${escapeHtml(place.name)}</button>`
+                                )}">${ico('pin')} ${escapeHtml(place.name)}</button>`
                               : ''
                           }
                         </div>
@@ -989,7 +994,7 @@
             ${coverHtml}
             <div class="trip-body">
               <div class="trip-date-row">
-                <span>📅 ${escapeHtml(dateRange)}</span>
+                <span>${ico('calendar')} ${escapeHtml(dateRange)}</span>
                 <span>${escapeHtml(trip.mood || '')}</span>
               </div>
               <h3 class="trip-title">${escapeHtml(trip.title)}</h3>
@@ -999,7 +1004,7 @@
                 <div>
                   ${
                     hasMapStops
-                      ? `<button class="btn btn-secondary btn-sm" data-route-trip="${escapeHtml(trip.id)}">🗺️ View Route</button>`
+                      ? `<button class="btn btn-secondary btn-sm" data-route-trip="${escapeHtml(trip.id)}">${ico('map')} View Route</button>`
                       : `<span class="muted-text" style="font-size:0.78rem;">No map stops linked</span>`
                   }
                 </div>
@@ -1143,7 +1148,7 @@
     const grid = $('#albumGrid');
 
     if (filtered.length === 0) {
-      grid.innerHTML = `<div class="empty-state"><div class="empty-emoji">📷</div><p>No photos in this category yet — upload your favorite moments!</p></div>`;
+      grid.innerHTML = `<div class="empty-state"><div class="empty-emoji">${ico('camera')}</div><p>No photos in this category yet — upload your favorite moments!</p></div>`;
       return;
     }
 
@@ -1161,7 +1166,7 @@
               <span>${escapeHtml(ph.date || '')}</span>
               ${
                 place
-                  ? `<button type="button" class="stop-place-chip" data-jump-place="${escapeHtml(place.id)}">📍 ${escapeHtml(
+                  ? `<button type="button" class="stop-place-chip" data-jump-place="${escapeHtml(place.id)}">${ico('pin')} ${escapeHtml(
                       place.name
                     )}</button>`
                   : `<span>No location</span>`
@@ -1286,7 +1291,7 @@
 
     const listEl = $('#todoList');
     if (filtered.length === 0) {
-      listEl.innerHTML = `<div class="empty-state"><div class="empty-emoji">✨</div><p>No date plans here yet — add your next adventure together!</p></div>`;
+      listEl.innerHTML = `<div class="empty-state"><div class="empty-emoji">${ico('sparkle')}</div><p>No date plans here yet — add your next adventure together!</p></div>`;
       return;
     }
 
@@ -1307,13 +1312,13 @@
               <div style="flex:1;">
                 <div class="todo-title">${escapeHtml(td.title)}</div>
                 <div class="place-card-meta" style="margin-top:4px;display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
-                  <span>🏷️ ${escapeHtml(catLabel(td.category || '約會'))}</span>
-                  ${td.targetDate ? `<span>📅 ${escapeHtml(td.targetDate)}</span>` : ''}
+                  <span>${ico('tag')} ${escapeHtml(catLabel(td.category || '約會'))}</span>
+                  ${td.targetDate ? `<span>${ico('calendar')} ${escapeHtml(td.targetDate)}</span>` : ''}
                   ${
                     place
                       ? `<button type="button" class="stop-place-chip" data-jump-place="${escapeHtml(
                           place.id
-                        )}">📍 ${escapeHtml(place.name)}</button>`
+                        )}">${ico('pin')} ${escapeHtml(place.name)}</button>`
                       : ''
                   }
                 </div>
@@ -1322,7 +1327,7 @@
             ${notesHtml}
             <div class="todo-footer">
               <button type="button" class="btn btn-secondary btn-sm" data-convert-todo="${escapeHtml(td.id)}">
-                📖 Complete &amp; Journal
+                ${ico('journal')} Complete &amp; Journal
               </button>
               <div style="display:flex;gap:6px;">
                 <button type="button" class="btn btn-ghost btn-sm" data-edit-todo="${escapeHtml(td.id)}">Edit</button>
@@ -1568,7 +1573,7 @@
 
     const listEl = $('#calAgendaList');
     if (!items.length) {
-      listEl.innerHTML = `<div class="empty-state" style="padding:32px 14px;"><div class="empty-emoji">🌙</div><p>Free day! Tap "+ Add" to plan something special.</p></div>`;
+      listEl.innerHTML = `<div class="empty-state" style="padding:32px 14px;"><div class="empty-emoji">${ico('moon')}</div><p>Free day! Tap "+ Add" to plan something special.</p></div>`;
       return;
     }
 
@@ -1582,12 +1587,12 @@
               <span class="agenda-badge">${escapeHtml(item.source)}</span>
             </div>
             <div class="agenda-meta">
-              ${item.time ? `<span>🕒 ${escapeHtml(item.time)}</span>` : '<span>🕒 All Day</span>'}
-              ${item.location ? `<span>📍 ${escapeHtml(item.location)}</span>` : ''}
+              ${item.time ? `<span>${ico('clock')} ${escapeHtml(item.time)}</span>` : `<span>${ico('clock')} All Day</span>`}
+              ${item.location ? `<span>${ico('pin')} ${escapeHtml(item.location)}</span>` : ''}
             </div>
             ${item.note ? `<p class="agenda-note">${escapeHtml(item.note)}</p>` : ''}
             <div class="agenda-actions">
-              <a class="btn btn-secondary btn-sm" href="${gcalHref}" target="_blank" rel="noopener noreferrer" style="text-decoration:none;">📅 Add to Google Cal</a>
+              <a class="btn btn-secondary btn-sm" href="${gcalHref}" target="_blank" rel="noopener noreferrer" style="text-decoration:none;">${ico('calendar')} Add to Google Cal</a>
               ${
                 item.editable
                   ? `<button type="button" class="btn btn-ghost btn-sm" data-edit-calevent="${escapeHtml(item.id)}">Edit</button>
@@ -1840,7 +1845,7 @@
         <div class="anniv-stat"><strong>${doneTodoCount}</strong><span>Done</span></div>
       </div>
       <div class="modal-footer" style="justify-content:center;border-top:none;padding-top:4px;">
-        <button type="button" class="btn btn-secondary btn-sm" id="annivEditSettingsBtn">✏️ Edit Names &amp; Date</button>
+        <button type="button" class="btn btn-secondary btn-sm" id="annivEditSettingsBtn">${ico('edit')} Edit Names &amp; Date</button>
       </div>
     `;
 
