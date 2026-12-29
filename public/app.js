@@ -17,9 +17,22 @@
   let isPickingOnMap = false;
 
   // Cloud sync (direct, no passcode)
+  const SYNC_META_KEY = 'couple_memory_sync_meta_v1';
+  const MIN_PUSH_INTERVAL_MS = 1150;
+  const SAMPLE_PLACE_IDS = new Set(['p-jiufen', 'p-tamsui', 'p-tainan', 'p-yilan', 'p-alishan']);
   let cloudEnabled = false;
-  let lastCloudUpdatedAt = 0;
-  let syncPollTimer = null;
+  let cloudPhotoStorage = false;
+  let syncMeta = {
+    lastCloudUpdatedAt: 0,
+    dirty: false,
+    lastPushError: '',
+    forceNextPush: false,
+    deletedIds: { places: [], photos: [], trips: [], todos: [], events: [] },
+  };
+  let pushInFlight = false;
+  let pushQueued = false;
+  let pushTimer = null;
+  let lastPushCompletedAt = 0;
 
   // Filters
   const MAP_SORT_STORAGE_KEY = 'couple_memory_map_sort_v1';
@@ -83,11 +96,83 @@
     $('#syncLabel').textContent = text;
   }
 
-  async function persist() {
+  function emptyDeletedIds() {
+    return { places: [], photos: [], trips: [], todos: [], events: [] };
+  }
+
+  function loadSyncMeta() {
+    try {
+      const raw = localStorage.getItem(SYNC_META_KEY);
+      if (!raw) return { hadExistingMeta: false };
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === 'object') {
+        const del = parsed.deletedIds && typeof parsed.deletedIds === 'object' ? parsed.deletedIds : {};
+        syncMeta = {
+          lastCloudUpdatedAt: Number(parsed.lastCloudUpdatedAt) || 0,
+          dirty: Boolean(parsed.dirty),
+          lastPushError: typeof parsed.lastPushError === 'string' ? parsed.lastPushError : '',
+          forceNextPush: Boolean(parsed.forceNextPush),
+          deletedIds: {
+            places: Array.isArray(del.places) ? del.places : [],
+            photos: Array.isArray(del.photos) ? del.photos : [],
+            trips: Array.isArray(del.trips) ? del.trips : [],
+            todos: Array.isArray(del.todos) ? del.todos : [],
+            events: Array.isArray(del.events) ? del.events : [],
+          },
+        };
+        return { hadExistingMeta: true };
+      }
+    } catch {}
+    return { hadExistingMeta: false };
+  }
+
+  function saveSyncMeta() {
+    try {
+      localStorage.setItem(SYNC_META_KEY, JSON.stringify(syncMeta));
+    } catch {}
+  }
+
+  function showSyncAlert(message) {
+    const banner = $('#syncAlertBanner');
+    const msgEl = $('#syncAlertMessage');
+    if (msgEl) {
+      msgEl.textContent = message || 'Cloud sync failed — changes are saved locally on this device.';
+    }
+    if (banner) banner.classList.remove('hidden');
+  }
+
+  function hideSyncAlert() {
+    const banner = $('#syncAlertBanner');
+    if (banner) banner.classList.add('hidden');
+  }
+
+  function mergeDeletedIds(deleted) {
+    if (!deleted || typeof deleted !== 'object') return;
+    if (!syncMeta.deletedIds) syncMeta.deletedIds = emptyDeletedIds();
+    for (const key of ['places', 'photos', 'trips', 'todos', 'events']) {
+      const incoming = Array.isArray(deleted[key]) ? deleted[key] : [];
+      if (!incoming.length) continue;
+      const set = new Set(syncMeta.deletedIds[key] || []);
+      for (const id of incoming) {
+        if (id) set.add(id);
+      }
+      syncMeta.deletedIds[key] = Array.from(set);
+    }
+  }
+
+  async function persist(options = {}) {
     await window.CoupleDB.saveState(state);
+    syncMeta.dirty = true;
+    if (options.force) {
+      syncMeta.forceNextPush = true;
+      syncMeta.deletedIds = emptyDeletedIds();
+    } else if (options.deleted) {
+      mergeDeletedIds(options.deleted);
+    }
+    saveSyncMeta();
     updateHeaderAndCounts();
     if (cloudEnabled) {
-      pushToCloud();
+      scheduleCloudPush();
     }
   }
 
@@ -130,7 +215,243 @@
     return '★'.repeat(r) + '☆'.repeat(5 - r);
   }
 
-  // ==================== CLOUD SYNC ====================
+  // ==================== CLOUD PHOTO STORAGE & SAFE SYNC ====================
+  function isCloudPhotoUrl(url) {
+    return typeof url === 'string' && url.startsWith('/api/photo/');
+  }
+
+  function extractCloudPhotoId(url) {
+    if (!isCloudPhotoUrl(url)) return '';
+    return url.slice('/api/photo/'.length).split('?')[0];
+  }
+
+  function isOffloadableDataUrl(url) {
+    return typeof url === 'string' && /^data:image\//i.test(url) && !/^data:image\/svg\+xml/i.test(url);
+  }
+
+  function countInlinePhotos(st) {
+    if (!st) return 0;
+    const unique = new Set();
+    (st.photos || []).forEach((ph) => {
+      if (isOffloadableDataUrl(ph?.dataUrl)) unique.add(ph.dataUrl);
+    });
+    (st.trips || []).forEach((tr) => {
+      if (isOffloadableDataUrl(tr?.coverUrl)) unique.add(tr.coverUrl);
+    });
+    return unique.size;
+  }
+
+  async function uploadBlobToCloud(photoId, blob) {
+    const res = await fetch(`/api/photo/${encodeURIComponent(photoId)}`, {
+      method: 'PUT',
+      headers: { 'content-type': blob.type || 'image/jpeg' },
+      body: blob,
+    });
+    if (!res.ok) {
+      let detail = `HTTP ${res.status}`;
+      try {
+        const body = await res.json();
+        if (body?.error) detail = body.error;
+      } catch {}
+      throw new Error(`Photo upload failed (${detail})`);
+    }
+    return `/api/photo/${photoId}`;
+  }
+
+  async function deleteUnusedCloudPhotos(candidateUrls) {
+    if (!cloudEnabled || !cloudPhotoStorage || !Array.isArray(candidateUrls) || !candidateUrls.length) return;
+    const stillUsed = new Set();
+    (state.photos || []).forEach((ph) => {
+      const id = extractCloudPhotoId(ph?.dataUrl);
+      if (id) stillUsed.add(id);
+    });
+    (state.trips || []).forEach((tr) => {
+      const id = extractCloudPhotoId(tr?.coverUrl);
+      if (id) stillUsed.add(id);
+    });
+    const toDelete = Array.from(
+      new Set(candidateUrls.map(extractCloudPhotoId).filter((id) => id && !stillUsed.has(id)))
+    );
+    for (const id of toDelete) {
+      try {
+        await fetch(`/api/photo/${encodeURIComponent(id)}`, { method: 'DELETE' });
+      } catch (err) {
+        console.warn('Cloud photo cleanup failed:', id, err);
+      }
+    }
+  }
+
+  async function processAndStorePhotoFile(file, photoId) {
+    const { blob } = await window.CoupleDB.compressImageToBlob(file);
+    if (cloudEnabled && cloudPhotoStorage) {
+      try {
+        return await uploadBlobToCloud(photoId, blob);
+      } catch (err) {
+        console.warn('Direct photo upload failed, falling back to local inline storage:', err);
+      }
+    }
+    return await window.CoupleDB.blobToDataUrl(blob);
+  }
+
+  function sanitizePhotoId(raw, fallbackPrefix) {
+    const clean = String(raw || '').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 72);
+    if (clean.length >= 3) return clean;
+    return uid(fallbackPrefix);
+  }
+
+  async function offloadInlinePhotosToCloud(targetState, { onProgress } = {}) {
+    if (!targetState) return 0;
+    const map = new Map();
+    const usedIds = new Set();
+
+    const reserveId = (candidate, fallbackPrefix) => {
+      let id = sanitizePhotoId(candidate, fallbackPrefix);
+      while (usedIds.has(id)) {
+        id = uid(fallbackPrefix);
+      }
+      usedIds.add(id);
+      return id;
+    };
+
+    (targetState.photos || []).forEach((ph) => {
+      if (!ph || !isOffloadableDataUrl(ph.dataUrl)) return;
+      let entry = map.get(ph.dataUrl);
+      if (!entry) {
+        entry = { id: reserveId(ph.id, 'ph'), dataUrl: ph.dataUrl, targets: [] };
+        map.set(ph.dataUrl, entry);
+      }
+      entry.targets.push({ obj: ph, field: 'dataUrl' });
+    });
+
+    (targetState.trips || []).forEach((tr, idx) => {
+      if (!tr || !isOffloadableDataUrl(tr.coverUrl)) return;
+      let entry = map.get(tr.coverUrl);
+      if (!entry) {
+        const rawCoverId = `cov-${String(tr.id || idx).replace(/[^a-zA-Z0-9_-]/g, '')}-${idx}`;
+        entry = { id: reserveId(rawCoverId, 'cov'), dataUrl: tr.coverUrl, targets: [] };
+        map.set(tr.coverUrl, entry);
+      }
+      entry.targets.push({ obj: tr, field: 'coverUrl' });
+    });
+
+    const entries = Array.from(map.values());
+    const total = entries.length;
+    if (!total) return 0;
+
+    let cursor = 0;
+    let done = 0;
+    let firstError = null;
+    const workerCount = Math.min(3, total);
+
+    const worker = async () => {
+      while (cursor < entries.length) {
+        const entry = entries[cursor++];
+        try {
+          const blob = window.CoupleDB.dataUrlToBlob(entry.dataUrl);
+          const url = await uploadBlobToCloud(entry.id, blob);
+          entry.targets.forEach((t) => {
+            t.obj[t.field] = url;
+          });
+          done++;
+          if (onProgress) onProgress(done, total);
+        } catch (err) {
+          if (!firstError) firstError = err;
+        }
+      }
+    };
+
+    await Promise.all(Array.from({ length: workerCount }, () => worker()));
+    if (firstError) throw firstError;
+    return total;
+  }
+
+  function isDefaultSampleState(st) {
+    if (!st || !Array.isArray(st.places)) return true;
+    return (
+      st.settings?.siteTitle === '我們的小宇宙' &&
+      st.places.every((p) => p && SAMPLE_PLACE_IDS.has(p.id))
+    );
+  }
+
+  function hasExtraLocalItems(localState, cloudState) {
+    if (!localState || !cloudState) return false;
+    for (const key of ['places', 'photos', 'trips', 'todos', 'events']) {
+      const cloudIds = new Set((cloudState[key] || []).map((it) => it?.id).filter(Boolean));
+      const localItems = localState[key] || [];
+      if (localItems.some((it) => it?.id && !cloudIds.has(it.id))) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  function mergeCollection(key, cloudArr, localArr, deletedArr, localWins) {
+    const cloudList = Array.isArray(cloudArr) ? cloudArr : [];
+    const localList = Array.isArray(localArr) ? localArr : [];
+    const deletedSet = new Set(localWins && Array.isArray(deletedArr) ? deletedArr : []);
+
+    const cloudById = new Map();
+    cloudList.forEach((item) => {
+      if (item?.id) cloudById.set(item.id, item);
+    });
+
+    const pickMergedItem = (cloudItem, localItem) => {
+      const primary = localWins ? localItem : cloudItem;
+      const secondary = localWins ? cloudItem : localItem;
+      const merged = { ...secondary, ...primary };
+      if (key === 'photos') {
+        if (isCloudPhotoUrl(secondary.dataUrl) && isOffloadableDataUrl(primary.dataUrl)) {
+          merged.dataUrl = secondary.dataUrl;
+        }
+      } else if (key === 'trips') {
+        if (isCloudPhotoUrl(secondary.coverUrl) && isOffloadableDataUrl(primary.coverUrl)) {
+          merged.coverUrl = secondary.coverUrl;
+        }
+      }
+      return merged;
+    };
+
+    const result = [];
+    const seen = new Set();
+
+    localList.forEach((item) => {
+      if (!item?.id || deletedSet.has(item.id) || seen.has(item.id)) return;
+      seen.add(item.id);
+      if (cloudById.has(item.id)) {
+        result.push(pickMergedItem(cloudById.get(item.id), item));
+      } else {
+        result.push(item);
+      }
+    });
+
+    cloudList.forEach((item) => {
+      if (!item?.id || deletedSet.has(item.id) || seen.has(item.id)) return;
+      seen.add(item.id);
+      result.push(item);
+    });
+
+    return result;
+  }
+
+  function mergeStates(cloudState, localState, deletedIds = emptyDeletedIds(), localWins = true) {
+    const c = cloudState || {};
+    const l = localState || {};
+    const del = deletedIds || emptyDeletedIds();
+    return {
+      settings: localWins
+        ? { ...(c.settings || {}), ...(l.settings || {}) }
+        : { ...(l.settings || {}), ...(c.settings || {}) },
+      gcalUrls: localWins
+        ? { ...(c.gcalUrls || {}), ...(l.gcalUrls || {}) }
+        : { ...(l.gcalUrls || {}), ...(c.gcalUrls || {}) },
+      places: mergeCollection('places', c.places, l.places, del.places, localWins),
+      photos: mergeCollection('photos', c.photos, l.photos, del.photos, localWins),
+      trips: mergeCollection('trips', c.trips, l.trips, del.trips, localWins),
+      todos: mergeCollection('todos', c.todos, l.todos, del.todos, localWins),
+      events: mergeCollection('events', c.events, l.events, del.events, localWins),
+    };
+  }
+
   async function checkCloudAvailability() {
     if (location.protocol === 'file:') return { cloudAvailable: false };
     try {
@@ -142,46 +463,199 @@
     }
   }
 
-  async function pushToCloud() {
+  function scheduleCloudPush(immediate = false) {
     if (!cloudEnabled) return;
+    if (pushInFlight) {
+      pushQueued = true;
+      return;
+    }
+    if (pushTimer) {
+      clearTimeout(pushTimer);
+      pushTimer = null;
+    }
+    const elapsed = Date.now() - lastPushCompletedAt;
+    const waitMs = Math.max(0, MIN_PUSH_INTERVAL_MS - elapsed);
+    const delay = immediate ? waitMs : Math.max(waitMs, 120);
+    pushTimer = setTimeout(() => {
+      pushTimer = null;
+      runCloudPush();
+    }, delay);
+  }
+
+  async function runCloudPush({ isMigration = false, conflictRetried = false, rateLimitRetried = false } = {}) {
+    if (!cloudEnabled) return;
+    if (pushInFlight) {
+      pushQueued = true;
+      return;
+    }
+    pushInFlight = true;
     setSyncBadge('syncing', 'Syncing...');
+
     try {
+      const inlineCount = cloudPhotoStorage ? countInlinePhotos(state) : 0;
+      if (inlineCount > 0) {
+        if (isMigration) {
+          showToast(`Optimizing ${inlineCount} photos for fast cloud storage...`);
+        }
+        setSyncBadge('syncing', `Photos 0/${inlineCount}`);
+        await offloadInlinePhotosToCloud(state, {
+          onProgress: (done, total) => setSyncBadge('syncing', `Photos ${done}/${total}`),
+        });
+        await window.CoupleDB.saveState(state);
+        setSyncBadge('syncing', 'Syncing...');
+      }
+
+      const payload = {
+        state,
+        force: Boolean(syncMeta.forceNextPush),
+      };
+      if (!syncMeta.forceNextPush) {
+        payload.baseUpdatedAt = syncMeta.lastCloudUpdatedAt;
+      }
+
       const res = await fetch('/api/sync?action=push', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ state }),
+        body: JSON.stringify(payload),
       });
-      if (!res.ok) throw new Error('push failed');
+
+      if (res.status === 409 && !conflictRetried) {
+        const pullRes = await fetch('/api/sync?action=pull', { cache: 'no-store' });
+        if (!pullRes.ok) throw new Error('Conflict detected and could not fetch latest cloud data');
+        const cloudData = await pullRes.json();
+        if (cloudData?.state) {
+          state = mergeStates(cloudData.state, state, syncMeta.deletedIds, true);
+          syncMeta.lastCloudUpdatedAt = cloudData.updatedAt || syncMeta.lastCloudUpdatedAt;
+          saveSyncMeta();
+          await window.CoupleDB.saveState(state);
+          renderAll();
+        }
+        pushInFlight = false;
+        lastPushCompletedAt = Date.now();
+        return await runCloudPush({ isMigration, conflictRetried: true, rateLimitRetried });
+      }
+
+      if (res.status === 429 && !rateLimitRetried) {
+        await new Promise((r) => setTimeout(r, 1500));
+        pushInFlight = false;
+        lastPushCompletedAt = Date.now();
+        return await runCloudPush({ isMigration, conflictRetried, rateLimitRetried: true });
+      }
+
+      if (!res.ok) {
+        let errMsg = `HTTP ${res.status}`;
+        try {
+          const errBody = await res.json();
+          if (errBody?.error) errMsg = errBody.error;
+        } catch {}
+        throw new Error(errMsg);
+      }
+
       const data = await res.json();
-      lastCloudUpdatedAt = data.updatedAt || Date.now();
+      syncMeta.lastCloudUpdatedAt = data.updatedAt || Date.now();
+      syncMeta.dirty = false;
+      syncMeta.forceNextPush = false;
+      syncMeta.lastPushError = '';
+      syncMeta.deletedIds = emptyDeletedIds();
+      saveSyncMeta();
+      hideSyncAlert();
       setSyncBadge('synced', 'Synced');
+      if (isMigration) {
+        showToast('Cloud photo upgrade complete — storage expanded!');
+      }
     } catch (err) {
       console.warn('Cloud push error:', err);
-      setSyncBadge('local', 'Retrying');
+      const msg = err instanceof Error && err.message ? err.message : 'Cloud sync failed';
+      syncMeta.dirty = true;
+      syncMeta.lastPushError = msg;
+      saveSyncMeta();
+      setSyncBadge('error', 'Sync Failed');
+      showSyncAlert(`Cloud sync failed (${msg}) — changes are saved locally on this device.`);
+      showToast('Cloud sync failed — changes are saved locally on this device');
+    } finally {
+      pushInFlight = false;
+      lastPushCompletedAt = Date.now();
+      if (pushQueued && !syncMeta.lastPushError) {
+        pushQueued = false;
+        scheduleCloudPush(false);
+      } else {
+        pushQueued = false;
+      }
     }
   }
 
-  async function pullFromCloud(showNotice = false) {
+  async function pullFromCloud(
+    showNotice = false,
+    { isInitialBoot = false, hadExistingMeta = true, hadRealLocalData = false } = {}
+  ) {
     if (!cloudEnabled) return;
     try {
-      const res = await fetch('/api/sync?action=pull', { cache: 'no-store' });
-      if (!res.ok) return;
-      const data = await res.json();
-      if (data.state && data.updatedAt && data.updatedAt > lastCloudUpdatedAt) {
-        state = data.state;
-        lastCloudUpdatedAt = data.updatedAt;
-        await window.CoupleDB.saveState(state);
-        renderAll();
-        if (showNotice) showToast('Synced latest memories from cloud ☁️');
-      } else if (!data.state && lastCloudUpdatedAt === 0) {
-        // First time cloud is empty: seed with current state
-        await pushToCloud();
-      } else if (showNotice) {
-        showToast('Already up to date ☁️');
+      if (syncMeta.dirty) {
+        const res = await fetch('/api/sync?action=pull', { cache: 'no-store' });
+        if (res.ok) {
+          const data = await res.json();
+          if (data.state && data.updatedAt && data.updatedAt > syncMeta.lastCloudUpdatedAt) {
+            state = mergeStates(data.state, state, syncMeta.deletedIds, true);
+            syncMeta.lastCloudUpdatedAt = data.updatedAt;
+            saveSyncMeta();
+            await window.CoupleDB.saveState(state);
+            renderAll();
+          }
+        }
+        await runCloudPush();
+        if (showNotice && !syncMeta.dirty) {
+          showToast('Local changes synced to cloud');
+        }
+        return;
       }
-      setSyncBadge('synced', 'Synced');
+
+      const res = await fetch('/api/sync?action=pull', { cache: 'no-store' });
+      if (!res.ok) {
+        if (showNotice) showToast('Unable to reach cloud right now');
+        return;
+      }
+      const data = await res.json();
+      if (data.state) {
+        if (
+          isInitialBoot &&
+          !hadExistingMeta &&
+          hadRealLocalData &&
+          hasExtraLocalItems(state, data.state)
+        ) {
+          state = mergeStates(data.state, state, emptyDeletedIds(), false);
+          syncMeta.dirty = true;
+          syncMeta.lastCloudUpdatedAt = data.updatedAt || 0;
+          saveSyncMeta();
+          await window.CoupleDB.saveState(state);
+          renderAll();
+          showToast('Recovered unsynced local memories — syncing to cloud...');
+          await runCloudPush();
+          return;
+        }
+
+        if (!syncMeta.lastCloudUpdatedAt || (data.updatedAt && data.updatedAt > syncMeta.lastCloudUpdatedAt)) {
+          state = data.state;
+          syncMeta.lastCloudUpdatedAt = data.updatedAt || Date.now();
+          saveSyncMeta();
+          await window.CoupleDB.saveState(state);
+          renderAll();
+          if (showNotice) showToast('Synced latest memories from cloud');
+        } else if (showNotice) {
+          showToast('Already up to date');
+        }
+
+        hideSyncAlert();
+        setSyncBadge('synced', 'Synced');
+
+        if (cloudPhotoStorage && countInlinePhotos(state) > 0) {
+          await runCloudPush({ isMigration: true });
+        }
+      } else if (!data.state && !syncMeta.lastCloudUpdatedAt) {
+        await persist({ force: true });
+      }
     } catch (err) {
       console.warn('Cloud pull error:', err);
+      if (showNotice) showToast('Unable to reach cloud right now');
     }
   }
 
@@ -199,9 +673,12 @@
 
   // ==================== INITIALIZATION ====================
   async function init() {
+    const { hadExistingMeta } = loadSyncMeta();
     const saved = await window.CoupleDB.loadState();
+    let hadRealLocalData = false;
     if (saved && saved.settings && Array.isArray(saved.places)) {
       state = saved;
+      hadRealLocalData = !isDefaultSampleState(saved);
     } else {
       state = window.CoupleSampleData.createSampleData();
       await window.CoupleDB.saveState(state);
@@ -222,11 +699,17 @@
     bindEvents();
     renderAll();
 
-    // Auto-connect Netlify Cloud Sync without passcode
+    if (syncMeta.lastPushError) {
+      setSyncBadge('error', 'Sync Failed');
+      showSyncAlert(`Previous sync failed (${syncMeta.lastPushError}) — changes are saved locally.`);
+    }
+
+    // Auto-connect Cloudflare Cloud Sync without passcode
     const cloudInfo = await checkCloudAvailability();
     if (cloudInfo.cloudAvailable) {
       cloudEnabled = true;
-      await pullFromCloud(false);
+      cloudPhotoStorage = cloudInfo.photoStorage === 'kv-binary';
+      await pullFromCloud(false, { isInitialBoot: true, hadExistingMeta, hadRealLocalData });
       startCloudPolling();
     } else {
       setSyncBadge('local', 'Local');
@@ -732,7 +1215,7 @@
         }
       });
       closePlaceDrawer();
-      await persist();
+      await persist({ deleted: { places: [place.id] } });
       renderAll();
       showToast('已刪除地點');
     });
@@ -942,28 +1425,43 @@
       state.places.unshift(placeObj);
     }
 
-    const files = Array.from($('#placePhotosInput').files || []);
-    for (const file of files) {
-      try {
-        const dataUrl = await window.CoupleDB.compressImageFile(file);
-        state.photos.unshift({
-          id: uid('ph'),
-          dataUrl,
-          caption: placeObj.name,
-          date: placeObj.date || todayStr(),
-          category: placeObj.category === '咖啡廳' || placeObj.category === '夜景' ? '約會' : placeObj.category || '旅行',
-          placeId: id,
-        });
-      } catch (err) {
-        console.warn('Photo compression failed:', err);
-      }
+    const submitBtn = e.target.querySelector('button[type="submit"]');
+    const prevBtnText = submitBtn ? submitBtn.textContent : '';
+    if (submitBtn) {
+      submitBtn.disabled = true;
+      submitBtn.textContent = 'Saving...';
     }
 
-    await persist();
-    closeModal('placeModal');
-    renderAll();
-    selectPlace(id, true);
-    showToast(isEdit ? '已更新地點資訊' : `已新增「${placeObj.name}」到足跡地圖 ♥`);
+    try {
+      const files = Array.from($('#placePhotosInput').files || []);
+      for (const file of files) {
+        try {
+          const photoId = uid('ph');
+          const dataUrl = await processAndStorePhotoFile(file, photoId);
+          state.photos.unshift({
+            id: photoId,
+            dataUrl,
+            caption: placeObj.name,
+            date: placeObj.date || todayStr(),
+            category: placeObj.category === '咖啡廳' || placeObj.category === '夜景' ? '約會' : placeObj.category || '旅行',
+            placeId: id,
+          });
+        } catch (err) {
+          console.warn('Photo compression/upload failed:', err);
+        }
+      }
+
+      await persist();
+      closeModal('placeModal');
+      renderAll();
+      selectPlace(id, true);
+      showToast(isEdit ? '已更新地點資訊' : `已新增「${placeObj.name}」到足跡地圖`);
+    } finally {
+      if (submitBtn) {
+        submitBtn.disabled = false;
+        submitBtn.textContent = prevBtnText;
+      }
+    }
   }
 
   // ==================== TRIPS MODULE ====================
@@ -1128,48 +1626,62 @@
       }))
       .filter((s) => s.title || s.placeId);
 
-    let coverUrl = existing?.coverUrl || '';
-    const coverFile = $('#tripCoverInput').files?.[0];
-    if (coverFile) {
-      try {
-        coverUrl = await window.CoupleDB.compressImageFile(coverFile);
-      } catch (err) {
-        console.warn(err);
-      }
-    } else if (!coverUrl && stops.length) {
-      for (const s of stops) {
-        if (s.placeId) {
-          const ph = getPhotosByPlaceId(s.placeId)[0];
-          if (ph) {
-            coverUrl = ph.dataUrl;
-            break;
+    const submitBtn = e.target.querySelector('button[type="submit"]');
+    const prevBtnText = submitBtn ? submitBtn.textContent : '';
+    if (submitBtn) {
+      submitBtn.disabled = true;
+      submitBtn.textContent = 'Saving...';
+    }
+
+    try {
+      let coverUrl = existing?.coverUrl || '';
+      const coverFile = $('#tripCoverInput').files?.[0];
+      if (coverFile) {
+        try {
+          coverUrl = await processAndStorePhotoFile(coverFile, uid('cov'));
+        } catch (err) {
+          console.warn(err);
+        }
+      } else if (!coverUrl && stops.length) {
+        for (const s of stops) {
+          if (s.placeId) {
+            const ph = getPhotosByPlaceId(s.placeId)[0];
+            if (ph) {
+              coverUrl = ph.dataUrl;
+              break;
+            }
           }
         }
       }
+
+      const tripObj = {
+        id,
+        title: $('#tripTitle').value.trim(),
+        startDate: $('#tripStartDate').value,
+        endDate: $('#tripEndDate').value || $('#tripStartDate').value,
+        mood: $('#tripMood').value.trim(),
+        summary: $('#tripSummary').value.trim(),
+        coverUrl,
+        stops,
+      };
+
+      if (existing) {
+        const idx = state.trips.findIndex((t) => t.id === id);
+        state.trips[idx] = tripObj;
+      } else {
+        state.trips.unshift(tripObj);
+      }
+
+      await persist();
+      closeModal('tripModal');
+      renderAll();
+      showToast(existing ? '已更新行程記錄' : '已新增行程記錄');
+    } finally {
+      if (submitBtn) {
+        submitBtn.disabled = false;
+        submitBtn.textContent = prevBtnText;
+      }
     }
-
-    const tripObj = {
-      id,
-      title: $('#tripTitle').value.trim(),
-      startDate: $('#tripStartDate').value,
-      endDate: $('#tripEndDate').value || $('#tripStartDate').value,
-      mood: $('#tripMood').value.trim(),
-      summary: $('#tripSummary').value.trim(),
-      coverUrl,
-      stops,
-    };
-
-    if (existing) {
-      const idx = state.trips.findIndex((t) => t.id === id);
-      state.trips[idx] = tripObj;
-    } else {
-      state.trips.unshift(tripObj);
-    }
-
-    await persist();
-    closeModal('tripModal');
-    renderAll();
-    showToast(existing ? '已更新行程記錄' : '已新增行程記錄 📖');
   }
 
   // ==================== PHOTO ALBUM MODULE ====================
@@ -1240,31 +1752,46 @@
     const placeId = $('#photoPlaceId').value;
     const caption = $('#photoCaption').value.trim();
 
-    let added = 0;
-    for (const file of files) {
-      try {
-        const dataUrl = await window.CoupleDB.compressImageFile(file);
-        state.photos.unshift({
-          id: uid('ph'),
-          dataUrl,
-          caption: caption || file.name.replace(/\.[^.]+$/, ''),
-          date,
-          category,
-          placeId,
-        });
-        added++;
-      } catch (err) {
-        console.warn('Image compress failed:', err);
-      }
+    const submitBtn = e.target.querySelector('button[type="submit"]');
+    const prevBtnText = submitBtn ? submitBtn.textContent : '';
+    if (submitBtn) {
+      submitBtn.disabled = true;
+      submitBtn.textContent = 'Uploading...';
     }
 
-    await persist();
-    closeModal('photoModal');
-    renderAll();
-    if (selectedPlaceId && selectedPlaceId === placeId) {
-      renderPlaceDetailDrawer(getPlaceById(placeId));
+    try {
+      let added = 0;
+      for (const file of files) {
+        try {
+          const photoId = uid('ph');
+          const dataUrl = await processAndStorePhotoFile(file, photoId);
+          state.photos.unshift({
+            id: photoId,
+            dataUrl,
+            caption: caption || file.name.replace(/\.[^.]+$/, ''),
+            date,
+            category,
+            placeId,
+          });
+          added++;
+        } catch (err) {
+          console.warn('Image compress/upload failed:', err);
+        }
+      }
+
+      await persist();
+      closeModal('photoModal');
+      renderAll();
+      if (selectedPlaceId && selectedPlaceId === placeId) {
+        renderPlaceDetailDrawer(getPlaceById(placeId));
+      }
+      showToast(`成功上傳 ${added} 張回憶照片`);
+    } finally {
+      if (submitBtn) {
+        submitBtn.disabled = false;
+        submitBtn.textContent = prevBtnText;
+      }
     }
-    showToast(`成功上傳 ${added} 張回憶照片 📷`);
   }
 
   // ==================== LIGHTBOX ====================
@@ -1739,16 +2266,20 @@
       }
 
       // Replace previously synced Google events while keeping all manual couple events
+      const importedIds = new Set(imported.map((ev) => ev.id));
+      const removedIds = state.events
+        .filter((ev) => ev.isGoogle && ev.id && !importedIds.has(ev.id))
+        .map((ev) => ev.id);
       state.events = state.events.filter((ev) => !ev.isGoogle).concat(imported);
-      await persist();
+      await persist(removedIds.length ? { deleted: { events: removedIds } } : {});
       renderAll();
       closeModal('gcalSyncModal');
-      showToast(`已成功從 Google 日曆同步 ${imported.length} 筆活動 📅`);
+      showToast(`已成功從 Google 日曆同步 ${imported.length} 筆活動`);
     } catch (err) {
       showToast(err.message || '同步失敗，請確認網址正確（需在線上網站使用）');
     } finally {
       btn.disabled = false;
-      btn.textContent = '🔄 儲存並立即同步';
+      btn.innerHTML = `${ico('sync')} Save &amp; Sync Now`;
     }
   }
 
@@ -1918,15 +2449,74 @@
     showToast('已儲存情侶設定 ♥');
   }
 
-  function exportBackup() {
-    const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `couple-memory-backup-${todayStr()}.json`;
-    a.click();
-    URL.revokeObjectURL(url);
-    showToast('已匯出完整備份檔案！');
+  async function exportBackup() {
+    const btn = $('#exportDataBtn');
+    const prevHtml = btn ? btn.innerHTML : '';
+    if (btn) {
+      btn.disabled = true;
+      btn.textContent = 'Preparing backup...';
+    }
+    try {
+      const snapshot = JSON.parse(JSON.stringify(state));
+      const urlCache = new Map();
+      const cloudUrls = new Set();
+
+      (snapshot.photos || []).forEach((ph) => {
+        if (isCloudPhotoUrl(ph?.dataUrl)) cloudUrls.add(ph.dataUrl);
+      });
+      (snapshot.trips || []).forEach((tr) => {
+        if (isCloudPhotoUrl(tr?.coverUrl)) cloudUrls.add(tr.coverUrl);
+      });
+
+      const list = Array.from(cloudUrls);
+      let cursor = 0;
+      const workerCount = Math.min(4, list.length);
+      const worker = async () => {
+        while (cursor < list.length) {
+          const url = list[cursor++];
+          try {
+            const res = await fetch(url);
+            if (!res.ok) continue;
+            const blob = await res.blob();
+            const dataUrl = await window.CoupleDB.blobToDataUrl(blob);
+            urlCache.set(url, dataUrl);
+          } catch (err) {
+            console.warn('Backup photo fetch failed:', url, err);
+          }
+        }
+      };
+      if (workerCount > 0) {
+        await Promise.all(Array.from({ length: workerCount }, () => worker()));
+      }
+
+      (snapshot.photos || []).forEach((ph) => {
+        if (ph?.dataUrl && urlCache.has(ph.dataUrl)) {
+          ph.dataUrl = urlCache.get(ph.dataUrl);
+        }
+      });
+      (snapshot.trips || []).forEach((tr) => {
+        if (tr?.coverUrl && urlCache.has(tr.coverUrl)) {
+          tr.coverUrl = urlCache.get(tr.coverUrl);
+        }
+      });
+
+      const blob = new Blob([JSON.stringify(snapshot, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `couple-memory-backup-${todayStr()}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('已匯出完整備份檔案！');
+    } catch (err) {
+      console.error('Export failed:', err);
+      showToast('匯出備份失敗，請稍後再試');
+    } finally {
+      if (btn) {
+        btn.disabled = false;
+        btn.innerHTML = prevHtml;
+      }
+    }
   }
 
   function importBackup(file) {
@@ -1956,12 +2546,12 @@
         }
         state = data;
         ensureStateDefaults();
-        await persist();
+        await persist({ force: true });
         closePlaceDrawer();
         clearTripRoute();
         renderAll();
         closeModal('settingsModal');
-        showToast('備份資料匯入成功 ♥');
+        showToast('備份資料匯入成功');
       } catch (err) {
         console.error('Import failed:', err);
         showToast('匯入失敗：請確認存檔類型為「純文字/JSON」或重新整理後再試');
@@ -1984,9 +2574,31 @@
     // Sync pill manual trigger
     $('#syncStatusBtn').addEventListener('click', () => {
       if (cloudEnabled) {
-        pullFromCloud(true);
+        if (syncMeta.dirty) {
+          scheduleCloudPush(true);
+        } else {
+          pullFromCloud(true);
+        }
       } else {
         showToast('目前為本機離線模式，開啟線上網址後會自動啟用雲端同步');
+      }
+    });
+
+    $('#retrySyncBtn')?.addEventListener('click', () => {
+      if (!cloudEnabled) {
+        showToast('目前為本機離線模式，無法連線至雲端');
+        return;
+      }
+      if (syncMeta.dirty) {
+        scheduleCloudPush(true);
+      } else {
+        pullFromCloud(true);
+      }
+    });
+
+    window.addEventListener('online', () => {
+      if (cloudEnabled && syncMeta.dirty) {
+        scheduleCloudPush(true);
       }
     });
 
@@ -2014,7 +2626,7 @@
     $('#resetDemoBtn').addEventListener('click', async () => {
       if (!confirm('確定要重設為範例資料嗎？這會覆蓋目前的資料。')) return;
       state = window.CoupleSampleData.createSampleData();
-      await persist();
+      await persist({ force: true });
       closePlaceDrawer();
       clearTripRoute();
       renderAll();
@@ -2030,13 +2642,15 @@
         photos: [],
         trips: [],
         todos: [],
+        events: [],
+        gcalUrls: { a: '', b: '' },
       };
-      await persist();
+      await persist({ force: true });
       closePlaceDrawer();
       clearTripRoute();
       renderAll();
       closeModal('settingsModal');
-      showToast('已清空全部資料，開始寫下你們的故事吧 ♥');
+      showToast('已清空全部資料，開始寫下你們的故事吧');
     });
 
     // Modal close buttons & backdrop click
@@ -2117,8 +2731,11 @@
       const delBtn = e.target.closest('[data-delete-trip]');
       if (delBtn) {
         if (!confirm('確定要刪除這筆行程記錄嗎？')) return;
-        state.trips = state.trips.filter((t) => t.id !== delBtn.dataset.deleteTrip);
-        await persist();
+        const tripId = delBtn.dataset.deleteTrip;
+        const removedTrip = state.trips.find((t) => t.id === tripId);
+        state.trips = state.trips.filter((t) => t.id !== tripId);
+        await persist({ deleted: { trips: [tripId] } });
+        if (removedTrip?.coverUrl) deleteUnusedCloudPhotos([removedTrip.coverUrl]);
         renderAll();
         showToast('已刪除行程記錄');
         return;
@@ -2185,7 +2802,8 @@
       const ph = lightboxPhotos[lightboxIndex];
       if (!ph || !confirm('確定要刪除這張照片嗎？')) return;
       state.photos = state.photos.filter((p) => p.id !== ph.id);
-      await persist();
+      await persist({ deleted: { photos: [ph.id] } });
+      if (ph.dataUrl) deleteUnusedCloudPhotos([ph.dataUrl]);
       closeLightbox();
       renderAll();
       showToast('已刪除照片');
@@ -2238,8 +2856,9 @@
       const delBtn = e.target.closest('[data-delete-todo]');
       if (delBtn) {
         if (!confirm('確定要刪除這筆待辦行程嗎？')) return;
-        state.todos = state.todos.filter((t) => t.id !== delBtn.dataset.deleteTodo);
-        await persist();
+        const todoId = delBtn.dataset.deleteTodo;
+        state.todos = state.todos.filter((t) => t.id !== todoId);
+        await persist({ deleted: { todos: [todoId] } });
         renderTodos();
         showToast('已刪除待辦行程');
         return;
@@ -2258,8 +2877,9 @@
     $('#clearGcalEventsBtn').addEventListener('click', async () => {
       if (!confirm('確定要清除所有已同步的 Google 日曆活動嗎？（手動新增的情侶活動會保留）')) return;
       ensureStateDefaults();
+      const removedIds = state.events.filter((ev) => ev.isGoogle && ev.id).map((ev) => ev.id);
       state.events = state.events.filter((ev) => !ev.isGoogle);
-      await persist();
+      await persist(removedIds.length ? { deleted: { events: removedIds } } : {});
       renderAll();
       showToast('已清除 Google 日曆同步活動');
     });
@@ -2314,8 +2934,9 @@
       const delBtn = e.target.closest('[data-delete-calevent]');
       if (delBtn) {
         if (!confirm('確定要刪除這筆行事曆活動嗎？')) return;
-        state.events = (state.events || []).filter((x) => x.id !== delBtn.dataset.deleteCalevent);
-        await persist();
+        const evId = delBtn.dataset.deleteCalevent;
+        state.events = (state.events || []).filter((x) => x.id !== evId);
+        await persist({ deleted: { events: [evId] } });
         renderAll();
         showToast('已刪除行事曆活動');
       }

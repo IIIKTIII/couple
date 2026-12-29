@@ -465,6 +465,44 @@ button {
   animation: pulse 1s infinite;
 }
 
+.sync-dot.error {
+  background: var(--danger);
+  box-shadow: 0 0 8px rgba(226, 109, 125, 0.75);
+  animation: pulse 1.2s infinite;
+}
+
+.sync-alert-banner {
+  position: sticky;
+  top: var(--header-h);
+  z-index: 950;
+  background: rgba(34, 18, 24, 0.96);
+  border-bottom: 1px solid rgba(226, 109, 125, 0.45);
+  padding: 10px 18px;
+}
+
+.sync-alert-inner {
+  max-width: 1480px;
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.sync-alert-text {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.85rem;
+  color: var(--ink);
+  min-width: 0;
+}
+
+.sync-alert-text .ui-icon {
+  color: var(--danger);
+}
+
 @keyframes pulse {
   0%, 100% { opacity: 1; }
   50% { opacity: 0.3; }
@@ -2174,6 +2212,15 @@ body.xmas-on .xmas-lights {
 
   .app-main {
     padding-bottom: calc(74px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .sync-alert-banner {
+    padding: 8px 12px;
+  }
+
+  .sync-alert-text {
+    font-size: 0.78rem;
+    flex: 1 1 200px;
   }
 
   .brand {
