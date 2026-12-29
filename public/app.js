@@ -22,8 +22,11 @@
   let syncPollTimer = null;
 
   // Filters
+  const MAP_SORT_STORAGE_KEY = 'couple_memory_map_sort_v1';
+  const VALID_MAP_SORTS = new Set(['date-desc', 'date-asc', 'added']);
   let mapFilter = 'all';
   let mapSearch = '';
+  let mapSort = 'date-desc';
   let tripSearch = '';
   let tripSort = 'newest';
   let albumCat = 'all';
@@ -203,6 +206,15 @@
       state = window.CoupleSampleData.createSampleData();
       await window.CoupleDB.saveState(state);
     }
+
+    try {
+      const savedSort = localStorage.getItem(MAP_SORT_STORAGE_KEY);
+      if (savedSort && VALID_MAP_SORTS.has(savedSort)) {
+        mapSort = savedSort;
+      }
+    } catch {}
+    const mapSortEl = $('#mapSortSelect');
+    if (mapSortEl) mapSortEl.value = mapSort;
 
     if (window.UIIcons) window.UIIcons.hydrateStaticIcons();
     initCustomVectorMap();
@@ -469,8 +481,21 @@
     });
   }
 
+  function parseMemoryDateMs(dateStr) {
+    if (!dateStr || typeof dateStr !== 'string') return null;
+    const trimmed = dateStr.trim();
+    if (!trimmed) return null;
+    const m = trimmed.match(/^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})/);
+    if (m) {
+      const ms = Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+      return Number.isNaN(ms) ? null : ms;
+    }
+    const parsed = Date.parse(trimmed);
+    return Number.isNaN(parsed) ? null : parsed;
+  }
+
   function getFilteredPlaces() {
-    return state.places.filter((p) => {
+    const filtered = state.places.filter((p) => {
       if (mapFilter !== 'all' && p.status !== mapFilter) return false;
       if (mapSearch) {
         const q = mapSearch.toLowerCase();
@@ -479,6 +504,19 @@
       }
       return true;
     });
+
+    if (mapSort === 'date-desc' || mapSort === 'date-asc') {
+      filtered.sort((a, b) => {
+        const aMs = parseMemoryDateMs(a.date);
+        const bMs = parseMemoryDateMs(b.date);
+        if (aMs === null && bMs === null) return 0;
+        if (aMs === null) return 1;
+        if (bMs === null) return -1;
+        return mapSort === 'date-asc' ? aMs - bMs : bMs - aMs;
+      });
+    }
+
+    return filtered;
   }
 
   function renderLeafletMarkersAndRoute(filtered) {
@@ -2031,6 +2069,16 @@
         mapFilter = pill.dataset.filter;
         renderMapAndSidebar();
       });
+    });
+
+    $('#mapSortSelect')?.addEventListener('change', (e) => {
+      const nextSort = e.target.value;
+      if (!VALID_MAP_SORTS.has(nextSort)) return;
+      mapSort = nextSort;
+      try {
+        localStorage.setItem(MAP_SORT_STORAGE_KEY, mapSort);
+      } catch {}
+      renderMapAndSidebar();
     });
 
     $('#placeList').addEventListener('click', (e) => {

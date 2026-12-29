@@ -780,6 +780,38 @@ body.xmas-on .xmas-lights {
   background: var(--surface-warm);
 }
 
+.sidebar-sort-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.sidebar-sort-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.8rem;
+  color: var(--muted);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.sidebar-sort-select {
+  flex: 1;
+  min-width: 0;
+  padding: 6px 12px;
+  font-size: 0.82rem;
+  cursor: pointer;
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+
+.sidebar-sort-select:hover,
+.sidebar-sort-select:focus {
+  border-color: var(--rose);
+  box-shadow: 0 0 0 3px rgba(227, 139, 157, 0.14);
+}
+
 .route-banner {
   padding: 10px 16px;
   background: var(--rose-light);
@@ -2347,6 +2379,10 @@ body.xmas-on .xmas-lights {
 
   .select-input {
     width: 100%;
+  }
+
+  .sidebar-sort-select {
+    width: auto;
   }
 
   .trip-grid,

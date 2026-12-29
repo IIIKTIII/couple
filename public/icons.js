@@ -36,6 +36,7 @@
     upload: '<path d="M12 15V4m0 0-4 4m4-4 4 4"/><path d="M4.5 17.5v1a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-1"/>',
     file: '<path d="M6.5 3.5h7.5L18.5 8v12.5h-12V3.5z"/><path d="M14 3.5V8h4.5"/>',
     cloud: '<path d="M7.5 18.5h9.5a4 4 0 0 0 .8-7.9A5.5 5.5 0 0 0 7.1 9.2 3.8 3.8 0 0 0 7.5 18.5z"/>',
+    sort: '<path d="M8 6v12m0 0-3-3m3 3 3-3"/><path d="M16 18V6m0 0-3 3m3-3 3 3"/>',
   };
 
   function icon(name, extraClass = '') {

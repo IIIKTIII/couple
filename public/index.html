@@ -15,7 +15,7 @@
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" />
 
   <!-- App CSS -->
-  <link rel="stylesheet" href="styles.css?v=12" />
+  <link rel="stylesheet" href="styles.css?v=13" />
 </head>
 <body class="xmas-on">
   <!-- Christmas Snowfall Overlay -->
@@ -104,6 +104,16 @@
               <button class="pill active" data-filter="all">All</button>
               <button class="pill" data-filter="visited"><span data-icon="heart"></span> Visited</button>
               <button class="pill" data-filter="wishlist"><span data-icon="sparkle"></span> Wishlist</button>
+            </div>
+            <div class="sidebar-sort-row">
+              <label class="sidebar-sort-label" for="mapSortSelect">
+                <span data-icon="sort"></span> Sort
+              </label>
+              <select id="mapSortSelect" class="select-input sidebar-sort-select" aria-label="Sort memories">
+                <option value="date-desc">Memory Date: Newest</option>
+                <option value="date-asc">Memory Date: Oldest</option>
+                <option value="added">Recently Added</option>
+              </select>
             </div>
           </div>
 
@@ -719,10 +729,10 @@
   <!-- Leaflet JS -->
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
   <!-- App Scripts -->
-  <script src="icons.js?v=12"></script>
-  <script src="db.js?v=12"></script>
-  <script src="sample-data.js?v=12"></script>
-  <script src="custom-map.js?v=12"></script>
-  <script src="app.js?v=12"></script>
+  <script src="icons.js?v=13"></script>
+  <script src="db.js?v=13"></script>
+  <script src="sample-data.js?v=13"></script>
+  <script src="custom-map.js?v=13"></script>
+  <script src="app.js?v=13"></script>
 </body>
 </html>
