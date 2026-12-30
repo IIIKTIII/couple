@@ -2052,6 +2052,83 @@ body.xmas-on .xmas-lights {
   background: var(--danger);
 }
 
+.gdrive-backup-card {
+  margin-top: 14px;
+  padding: 12px 14px;
+  background: var(--surface-warm);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.gdrive-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.gdrive-status-pill {
+  font-size: 0.72rem;
+  padding: 2px 9px;
+  border-radius: 999px;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-soft);
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.gdrive-status-pill.is-connected {
+  border-color: rgba(115, 168, 144, 0.45);
+  background: var(--sage-light);
+  color: var(--sage);
+}
+
+.gdrive-status-pill.is-error {
+  border-color: rgba(226, 109, 125, 0.45);
+  background: rgba(226, 109, 125, 0.14);
+  color: var(--danger);
+}
+
+.gdrive-config-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 2px;
+}
+
+.gdrive-config-fields input {
+  width: 100%;
+  padding: 8px 11px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--bg-soft);
+  color: var(--ink);
+  font-size: 0.82rem;
+  outline: none;
+  transition: border-color 0.2s;
+}
+
+.gdrive-config-fields input:focus {
+  border-color: var(--rose);
+}
+
+.gdrive-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.gdrive-progress-text {
+  font-size: 0.78rem;
+  color: var(--gold);
+  line-height: 1.4;
+}
+
 .backup-actions {
   display: flex;
   gap: 10px;

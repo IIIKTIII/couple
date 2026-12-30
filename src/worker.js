@@ -3,6 +3,9 @@ const PHOTO_PREFIX = "photo/";
 const PHOTO_ID_RE = /^[a-zA-Z0-9_-]{3,80}$/;
 const MAX_PHOTO_BYTES = 15 * 1024 * 1024;
 const MAX_STATE_BYTES = Math.floor(24.5 * 1024 * 1024);
+const BACKUP_CONFIG_KEY = "config/gdrive-backup";
+const BACKUP_STATUS_KEY = "meta/gdrive-backup-status";
+const GAS_WEBHOOK_RE = /^https:\/\/script\.google\.com\/macros\/s\/[a-zA-Z0-9_-]+\/exec$/;
 
 function jsonResponse(payload, status = 200) {
   return new Response(JSON.stringify(payload), {
@@ -12,6 +15,155 @@ function jsonResponse(payload, status = 200) {
       "cache-control": "no-store",
     },
   });
+}
+
+function arrayBufferToBase64(arrayBuffer) {
+  const bytes = new Uint8Array(arrayBuffer);
+  const chunkSize = 0x4000;
+  let binary = "";
+  for (let i = 0; i < bytes.length; i += chunkSize) {
+    const sub = bytes.subarray(i, Math.min(i + chunkSize, bytes.length));
+    binary += String.fromCharCode.apply(null, sub);
+  }
+  return btoa(binary);
+}
+
+async function getBackupConfig(env) {
+  if (env?.GDRIVE_WEBHOOK_URL && env?.GDRIVE_WEBHOOK_TOKEN) {
+    return {
+      configured: true,
+      source: "env",
+      webhookUrl: String(env.GDRIVE_WEBHOOK_URL).trim(),
+      secret: String(env.GDRIVE_WEBHOOK_TOKEN).trim(),
+    };
+  }
+  try {
+    const raw = await env.COUPLE_KV.get(BACKUP_CONFIG_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed?.webhookUrl && parsed?.secret) {
+        return {
+          configured: true,
+          source: "kv",
+          webhookUrl: String(parsed.webhookUrl).trim(),
+          secret: String(parsed.secret).trim(),
+        };
+      }
+    }
+  } catch (err) {
+    console.error("gdrive_cfg_read_err", String(err));
+  }
+  return { configured: false, source: "none", webhookUrl: "", secret: "" };
+}
+
+async function readBackupStatus(env) {
+  const defaults = {
+    lastStateBackupAt: 0,
+    lastPhotoBackupAt: 0,
+    lastError: "",
+    lastAttemptAt: 0,
+    folderName: "",
+  };
+  try {
+    const raw = await env.COUPLE_KV.get(BACKUP_STATUS_KEY);
+    if (!raw) return defaults;
+    const parsed = JSON.parse(raw);
+    return { ...defaults, ...(parsed && typeof parsed === "object" ? parsed : {}) };
+  } catch {
+    return defaults;
+  }
+}
+
+async function writeBackupStatus(env, patch) {
+  try {
+    const current = await readBackupStatus(env);
+    const next = { ...current, ...patch };
+    await env.COUPLE_KV.put(BACKUP_STATUS_KEY, JSON.stringify(next));
+    return next;
+  } catch (err) {
+    console.error("gdrive_status_write_err", String(err));
+    return null;
+  }
+}
+
+async function postToDriveWebhook(cfg, payload) {
+  const res = await fetch(cfg.webhookUrl, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ token: cfg.secret, ...payload }),
+    redirect: "follow",
+  });
+  const text = await res.text();
+  let parsed = null;
+  try {
+    parsed = JSON.parse(text);
+  } catch {
+    throw new Error(
+      "Google Apps Script returned non-JSON — ensure Web App access is set to 'Anyone'"
+    );
+  }
+  if (!res.ok || !parsed?.ok) {
+    throw new Error(parsed?.error || `HTTP ${res.status}`);
+  }
+  return parsed;
+}
+
+async function backupStateToDrive(env, stateObj) {
+  const cfg = await getBackupConfig(env);
+  if (!cfg.configured) return { skipped: true };
+  const attemptAt = Date.now();
+  try {
+    const result = await postToDriveWebhook(cfg, {
+      type: "state",
+      state: stateObj,
+      updatedAt: attemptAt,
+    });
+    await writeBackupStatus(env, {
+      lastStateBackupAt: attemptAt,
+      lastAttemptAt: attemptAt,
+      lastError: "",
+    });
+    return { ok: true, lastStateBackupAt: attemptAt, result };
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    console.error("gdrive_state_backup_err", message);
+    await writeBackupStatus(env, {
+      lastAttemptAt: attemptAt,
+      lastError: message,
+    });
+    throw err;
+  }
+}
+
+async function backupPhotoToDrive(env, { id, contentType, bytes }, updateStatusOnSuccess = false) {
+  const cfg = await getBackupConfig(env);
+  if (!cfg.configured) return { skipped: true };
+  const attemptAt = Date.now();
+  try {
+    const base64 = arrayBufferToBase64(bytes);
+    const result = await postToDriveWebhook(cfg, {
+      type: "photo",
+      id,
+      contentType,
+      base64,
+    });
+    if (updateStatusOnSuccess) {
+      await writeBackupStatus(env, {
+        lastPhotoBackupAt: attemptAt,
+        lastAttemptAt: attemptAt,
+        lastError: "",
+      });
+    }
+    return { ok: true, id, skipped: Boolean(result.skipped), fileName: result.fileName || "" };
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    console.error("gdrive_photo_backup_err", id, message);
+    await writeBackupStatus(env, {
+      lastAttemptAt: attemptAt,
+      lastError: message,
+    });
+    throw err;
+  }
 }
 
 function unfoldIcs(raw) {
@@ -93,7 +245,144 @@ function parseIcsEvents(icsText, sourceLabel) {
   return events;
 }
 
-async function handlePhoto(request, env, url) {
+async function handleGdriveBackup(request, env, url) {
+  const action = url.searchParams.get("action") || "status";
+
+  if (request.method === "GET" && action === "status") {
+    const cfg = await getBackupConfig(env);
+    const status = await readBackupStatus(env);
+    return jsonResponse({
+      configured: cfg.configured,
+      source: cfg.source,
+      lastStateBackupAt: status.lastStateBackupAt || 0,
+      lastPhotoBackupAt: status.lastPhotoBackupAt || 0,
+      lastError: status.lastError || "",
+      lastAttemptAt: status.lastAttemptAt || 0,
+      folderName: status.folderName || "",
+    });
+  }
+
+  if (request.method === "POST" && action === "config") {
+    const body = await request.json();
+    if (body?.disable === true) {
+      if (env?.GDRIVE_WEBHOOK_URL) {
+        return jsonResponse({ error: "Managed via Cloudflare Worker secrets" }, 400);
+      }
+      await env.COUPLE_KV.delete(BACKUP_CONFIG_KEY);
+      return jsonResponse({ ok: true, configured: false });
+    }
+
+    const webhookUrl = String(body?.webhookUrl || "").trim();
+    const secret = String(body?.secret || "").trim();
+    if (!GAS_WEBHOOK_RE.test(webhookUrl)) {
+      return jsonResponse(
+        { error: "Please enter a valid Google Apps Script Web App /exec URL" },
+        400
+      );
+    }
+    if (secret.length < 6) {
+      return jsonResponse({ error: "Secret token must be at least 6 characters" }, 400);
+    }
+
+    let pingRes;
+    try {
+      pingRes = await postToDriveWebhook({ webhookUrl, secret }, { type: "ping" });
+    } catch (err) {
+      return jsonResponse(
+        { error: err instanceof Error ? err.message : String(err) },
+        400
+      );
+    }
+
+    await env.COUPLE_KV.put(
+      BACKUP_CONFIG_KEY,
+      JSON.stringify({ webhookUrl, secret, updatedAt: Date.now() })
+    );
+
+    const folderName = pingRes.folderName || "Couple Memories Backup";
+    await writeBackupStatus(env, { folderName, lastError: "", lastAttemptAt: Date.now() });
+
+    let stateBackedUp = false;
+    try {
+      const rawState = await env.COUPLE_KV.get(STATE_KEY);
+      if (rawState) {
+        const record = JSON.parse(rawState);
+        if (record?.state) {
+          await backupStateToDrive(env, record.state);
+          stateBackedUp = true;
+        }
+      }
+    } catch (err) {
+      console.error("gdrive_initial_state_backup_err", String(err));
+    }
+
+    return jsonResponse({ ok: true, configured: true, folderName, stateBackedUp });
+  }
+
+  if (request.method === "POST" && action === "sync-state") {
+    const cfg = await getBackupConfig(env);
+    if (!cfg.configured) {
+      return jsonResponse({ error: "Google Drive backup is not configured" }, 400);
+    }
+    const rawState = await env.COUPLE_KV.get(STATE_KEY);
+    if (!rawState) {
+      return jsonResponse({ error: "No state data found to back up" }, 400);
+    }
+    const record = JSON.parse(rawState);
+    if (!record?.state) {
+      return jsonResponse({ error: "No state data found to back up" }, 400);
+    }
+    try {
+      const res = await backupStateToDrive(env, record.state);
+      return jsonResponse({ ok: true, lastStateBackupAt: res.lastStateBackupAt });
+    } catch (err) {
+      return jsonResponse(
+        { error: err instanceof Error ? err.message : String(err) },
+        502
+      );
+    }
+  }
+
+  if (request.method === "POST" && action === "sync-photo") {
+    const body = await request.json();
+    const id = String(body?.id || "").trim();
+    if (!PHOTO_ID_RE.test(id)) {
+      return jsonResponse({ error: "Invalid photo ID" }, 400);
+    }
+    const cfg = await getBackupConfig(env);
+    if (!cfg.configured) {
+      return jsonResponse({ error: "Google Drive backup is not configured" }, 400);
+    }
+    const { value, metadata } = await env.COUPLE_KV.getWithMetadata(`${PHOTO_PREFIX}${id}`, {
+      type: "arrayBuffer",
+    });
+    if (!value) {
+      return jsonResponse({ error: "Photo not found" }, 404);
+    }
+    try {
+      const res = await backupPhotoToDrive(
+        env,
+        { id, contentType: metadata?.contentType || "image/jpeg", bytes: value },
+        true
+      );
+      return jsonResponse({
+        ok: true,
+        id,
+        skipped: Boolean(res.skipped),
+        fileName: res.fileName || "",
+      });
+    } catch (err) {
+      return jsonResponse(
+        { error: err instanceof Error ? err.message : String(err) },
+        502
+      );
+    }
+  }
+
+  return jsonResponse({ error: "Unsupported backup action" }, 400);
+}
+
+async function handlePhoto(request, env, url, ctx) {
   let id = "";
   try {
     id = decodeURIComponent(url.pathname.slice("/api/photo/".length));
@@ -139,6 +428,15 @@ async function handlePhoto(request, env, url) {
       return jsonResponse({ error: "Photo exceeds 15 MB limit" }, 413);
     }
     await env.COUPLE_KV.put(key, bytes, { metadata: { contentType, bytes: bytes.byteLength } });
+    const copyForBackup = bytes.slice(0);
+    const backupPromise = backupPhotoToDrive(env, { id, contentType, bytes: copyForBackup }).catch(
+      (err) => console.error("gdrive_photo_backup_err", String(err))
+    );
+    if (ctx?.waitUntil) {
+      ctx.waitUntil(backupPromise);
+    } else {
+      await backupPromise;
+    }
     return jsonResponse({ ok: true, id, url: `/api/photo/${id}`, bytes: bytes.byteLength });
   }
 
@@ -150,7 +448,7 @@ async function handlePhoto(request, env, url) {
   return jsonResponse({ error: "Method not allowed" }, 405);
 }
 
-async function handleSync(request, env, url) {
+async function handleSync(request, env, url, ctx) {
   const action = url.searchParams.get("action") || "status";
 
   if (request.method === "GET" && action === "status") {
@@ -211,6 +509,14 @@ async function handleSync(request, env, url) {
     }
 
     await env.COUPLE_KV.put(STATE_KEY, serialized);
+    const backupPromise = backupStateToDrive(env, body.state).catch((err) =>
+      console.error("gdrive_state_backup_err", String(err))
+    );
+    if (ctx?.waitUntil) {
+      ctx.waitUntil(backupPromise);
+    } else {
+      await backupPromise;
+    }
     return jsonResponse({ ok: true, updatedAt, bytes: byteLen });
   }
 
@@ -249,14 +555,17 @@ async function handleGcal(request) {
 }
 
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     const url = new URL(request.url);
     try {
       if (url.pathname.startsWith("/api/photo/")) {
-        return await handlePhoto(request, env, url);
+        return await handlePhoto(request, env, url, ctx);
+      }
+      if (url.pathname === "/api/backup/gdrive") {
+        return await handleGdriveBackup(request, env, url);
       }
       if (url.pathname === "/api/sync") {
-        return await handleSync(request, env, url);
+        return await handleSync(request, env, url, ctx);
       }
       if (url.pathname === "/api/gcal") {
         return await handleGcal(request);

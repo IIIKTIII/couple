@@ -35,6 +35,8 @@
   let pushQueued = false;
   let pushTimer = null;
   let lastPushCompletedAt = 0;
+  let gdriveStatus = null;
+  let gdriveBackupRunning = false;
 
   // Filters
   const MAP_SORT_STORAGE_KEY = 'couple_memory_map_sort_v1';
@@ -2540,6 +2542,239 @@
   }
 
   // ==================== SETTINGS & BACKUP ====================
+  function formatBackupTimestamp(ts) {
+    if (!ts) return '';
+    try {
+      return new Date(ts).toLocaleString('en-US', {
+        month: 'short',
+        day: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+      });
+    } catch {
+      return '';
+    }
+  }
+
+  function renderGdriveBackupUI() {
+    const pill = $('#gdriveStatusPill');
+    const text = $('#gdriveStatusText');
+    const form = $('#gdriveConfigForm');
+    const actions = $('#gdriveConnectedActions');
+    const disableBtn = $('#disableGdriveBtn');
+    const toggleBtn = $('#toggleGdriveConfigBtn');
+    if (!pill || !text || !form || !actions) return;
+
+    pill.classList.remove('is-connected', 'is-error');
+
+    if (!cloudEnabled) {
+      pill.textContent = 'Offline';
+      text.textContent = 'Open the online website to configure automatic Google Drive backup.';
+      form.classList.add('hidden');
+      actions.classList.add('hidden');
+      return;
+    }
+
+    if (!gdriveStatus || !gdriveStatus.configured) {
+      pill.textContent = 'Not Connected';
+      text.textContent = 'Automatically back up every edit & photo to your Google Drive.';
+      form.classList.remove('hidden');
+      actions.classList.add('hidden');
+      if (disableBtn) disableBtn.classList.add('hidden');
+      return;
+    }
+
+    const hasError = Boolean(gdriveStatus.lastError);
+    pill.textContent = hasError ? 'Backup Error' : 'Connected';
+    pill.classList.add(hasError ? 'is-error' : 'is-connected');
+
+    const lastStateStr = formatBackupTimestamp(gdriveStatus.lastStateBackupAt);
+    const folderLabel = gdriveStatus.folderName || 'Couple Memories Backup';
+    if (hasError) {
+      text.textContent = `Last backup error: ${gdriveStatus.lastError}`;
+    } else if (lastStateStr) {
+      text.textContent = `Auto-backing up to "${folderLabel}" · Last backup ${lastStateStr}`;
+    } else {
+      text.textContent = `Auto-backing up to "${folderLabel}" on every change & photo upload.`;
+    }
+
+    actions.classList.remove('hidden');
+    form.classList.add('hidden');
+    if (toggleBtn) toggleBtn.textContent = 'Configure';
+    if (disableBtn) {
+      disableBtn.classList.toggle('hidden', gdriveStatus.source === 'env');
+    }
+  }
+
+  async function fetchGdriveBackupStatus() {
+    if (!cloudEnabled) {
+      renderGdriveBackupUI();
+      return;
+    }
+    try {
+      const res = await fetch('/api/backup/gdrive?action=status', { cache: 'no-store' });
+      if (!res.ok) return;
+      gdriveStatus = await res.json();
+      renderGdriveBackupUI();
+    } catch (err) {
+      console.warn('Google Drive status fetch failed:', err);
+    }
+  }
+
+  async function saveGdriveConfig() {
+    if (!cloudEnabled) {
+      showToast('Google Drive backup requires the online website');
+      return;
+    }
+    const webhookUrl = ($('#gdriveWebhookInput')?.value || '').trim();
+    const secret = ($('#gdriveSecretInput')?.value || '').trim();
+    if (!webhookUrl || !secret) {
+      showToast('Please enter both the Apps Script URL and secret token');
+      return;
+    }
+
+    const btn = $('#saveGdriveConfigBtn');
+    const prevText = btn ? btn.textContent : '';
+    if (btn) {
+      btn.disabled = true;
+      btn.textContent = 'Testing...';
+    }
+    try {
+      const res = await fetch('/api/backup/gdrive?action=config', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ webhookUrl, secret }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data?.ok) {
+        throw new Error(data?.error || `HTTP ${res.status}`);
+      }
+      if ($('#gdriveSecretInput')) $('#gdriveSecretInput').value = '';
+      showToast('Google Drive connected & state backed up');
+      await fetchGdriveBackupStatus();
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Failed to connect Google Drive');
+    } finally {
+      if (btn) {
+        btn.disabled = false;
+        btn.textContent = prevText;
+      }
+    }
+  }
+
+  async function disableGdriveConfig() {
+    if (!confirm('Disconnect automatic Google Drive backup? Existing files in your Drive will be kept.')) return;
+    const btn = $('#disableGdriveBtn');
+    if (btn) btn.disabled = true;
+    try {
+      const res = await fetch('/api/backup/gdrive?action=config', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ disable: true }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data?.ok) {
+        throw new Error(data?.error || `HTTP ${res.status}`);
+      }
+      gdriveStatus = { configured: false, source: 'none' };
+      renderGdriveBackupUI();
+      showToast('Google Drive auto-backup disconnected');
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Failed to disconnect');
+    } finally {
+      if (btn) btn.disabled = false;
+    }
+  }
+
+  async function runFullGdriveBackup() {
+    if (!cloudEnabled || gdriveBackupRunning) return;
+    gdriveBackupRunning = true;
+
+    const btn = $('#gdriveBackupAllBtn');
+    const prog = $('#gdriveBackupProgress');
+    const prevHtml = btn ? btn.innerHTML : '';
+    if (btn) {
+      btn.disabled = true;
+      btn.textContent = 'Backing up...';
+    }
+    if (prog) {
+      prog.classList.remove('hidden');
+      prog.textContent = 'Backing up memories data...';
+    }
+
+    try {
+      const stateRes = await fetch('/api/backup/gdrive?action=sync-state', {
+        method: 'POST',
+      });
+      const stateData = await stateRes.json();
+      if (!stateRes.ok || !stateData?.ok) {
+        throw new Error(stateData?.error || 'Failed to back up memories data');
+      }
+
+      const photoIds = new Set();
+      (state.photos || []).forEach((ph) => {
+        const id = extractCloudPhotoId(ph?.dataUrl);
+        if (id) photoIds.add(id);
+      });
+      (state.trips || []).forEach((tr) => {
+        const id = extractCloudPhotoId(tr?.coverUrl);
+        if (id) photoIds.add(id);
+      });
+
+      const list = Array.from(photoIds);
+      let cursor = 0;
+      let done = 0;
+      let skipped = 0;
+      let failed = 0;
+
+      if (list.length > 0) {
+        if (prog) prog.textContent = `Backing up photos 0/${list.length}...`;
+        const workerCount = Math.min(2, list.length);
+        const worker = async () => {
+          while (cursor < list.length) {
+            const id = list[cursor++];
+            try {
+              const res = await fetch('/api/backup/gdrive?action=sync-photo', {
+                method: 'POST',
+                headers: { 'content-type': 'application/json' },
+                body: JSON.stringify({ id }),
+              });
+              const data = await res.json();
+              if (!res.ok || !data?.ok) throw new Error(data?.error || 'Failed');
+              if (data.skipped) skipped++;
+            } catch (err) {
+              failed++;
+              console.warn('Drive photo backup failed:', id, err);
+            }
+            done++;
+            if (prog) prog.textContent = `Backing up photos ${done}/${list.length}...`;
+          }
+        };
+        await Promise.all(Array.from({ length: workerCount }, () => worker()));
+      }
+
+      if (failed > 0) {
+        if (prog) prog.textContent = `Done: ${list.length - failed}/${list.length} photos backed up (${failed} failed).`;
+        showToast(`Backed up with ${failed} photo errors — tap Back Up All Now to retry`);
+      } else {
+        const detail = skipped > 0 ? ` (${skipped} already existed)` : '';
+        if (prog) prog.textContent = `All backed up: state + ${list.length} photos${detail}.`;
+        showToast(`Google Drive backup complete (${list.length} photos)`);
+      }
+      await fetchGdriveBackupStatus();
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Backup failed';
+      if (prog) prog.textContent = `Backup failed: ${msg}`;
+      showToast(`Backup failed: ${msg}`);
+    } finally {
+      gdriveBackupRunning = false;
+      if (btn) {
+        btn.disabled = false;
+        btn.innerHTML = prevHtml;
+      }
+    }
+  }
+
   function openSettingsModal() {
     const s = state.settings;
     $('#settingSiteTitle').value = s.siteTitle || '';
@@ -2547,6 +2782,8 @@
     $('#settingPartnerB').value = s.partnerB || '';
     $('#settingAnniversary').value = s.anniversary || '';
     updateStorageIndicator();
+    renderGdriveBackupUI();
+    if (cloudEnabled) fetchGdriveBackupStatus();
     openModal('settingsModal');
   }
 
@@ -2733,6 +2970,16 @@
     $('#storageBadge')?.addEventListener('click', openSettingsModal);
     $('#settingsForm').addEventListener('submit', handleSettingsSubmit);
     $('#exportDataBtn').addEventListener('click', exportBackup);
+    $('#saveGdriveConfigBtn')?.addEventListener('click', saveGdriveConfig);
+    $('#disableGdriveBtn')?.addEventListener('click', disableGdriveConfig);
+    $('#gdriveBackupAllBtn')?.addEventListener('click', runFullGdriveBackup);
+    $('#toggleGdriveConfigBtn')?.addEventListener('click', () => {
+      const form = $('#gdriveConfigForm');
+      const btn = $('#toggleGdriveConfigBtn');
+      if (!form) return;
+      const isHidden = form.classList.toggle('hidden');
+      if (btn) btn.textContent = isHidden ? 'Configure' : 'Hide';
+    });
     $('#importDataInput').addEventListener('change', (e) => {
       importBackup(e.target.files?.[0]);
       e.target.value = '';
