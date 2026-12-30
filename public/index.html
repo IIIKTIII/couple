@@ -15,7 +15,7 @@
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" />
 
   <!-- App CSS -->
-  <link rel="stylesheet" href="styles.css?v=16" />
+  <link rel="stylesheet" href="styles.css?v=17" />
 </head>
 <body class="xmas-on">
   <!-- Christmas Snowfall Overlay -->
@@ -614,27 +614,17 @@
               <input type="file" id="importDataInput" accept=".json,application/json,text/plain,*" hidden />
             </label>
           </div>
-          <div class="gdrive-backup-card" id="gdriveBackupCard">
-            <div class="gdrive-card-head">
-              <span class="storage-detail-label"><span data-icon="cloud"></span> Google Drive Auto-Backup</span>
-              <span class="gdrive-status-pill" id="gdriveStatusPill">Not Connected</span>
+          <div class="history-backup-card" id="historyBackupCard">
+            <div class="history-card-head">
+              <span class="storage-detail-label"><span data-icon="clock"></span> Auto-Snapshots &amp; Restore</span>
+              <span class="history-status-pill">Auto-On</span>
             </div>
-            <p class="muted-text storage-detail-meta" id="gdriveStatusText">
-              Automatically back up every edit &amp; photo to your Google Drive.
+            <p class="muted-text storage-detail-meta">
+              Every change is saved automatically (last 15 saves + 30 daily copies). Tap Restore to roll back anytime.
             </p>
-            <div class="gdrive-config-fields" id="gdriveConfigForm">
-              <input type="url" id="gdriveWebhookInput" placeholder="https://script.google.com/macros/s/.../exec" autocomplete="off" />
-              <input type="password" id="gdriveSecretInput" placeholder="Secret token from your Apps Script" autocomplete="off" />
-              <div class="gdrive-actions">
-                <button type="button" class="btn btn-primary btn-sm" id="saveGdriveConfigBtn">Save &amp; Test Connection</button>
-                <button type="button" class="btn btn-danger-outline btn-sm hidden" id="disableGdriveBtn">Disconnect</button>
-              </div>
+            <div id="historySnapshotList" class="history-snapshot-list">
+              <p class="muted-text" style="font-size:0.78rem;">Loading snapshots...</p>
             </div>
-            <div class="gdrive-actions hidden" id="gdriveConnectedActions">
-              <button type="button" class="btn btn-secondary btn-sm" id="gdriveBackupAllBtn"><span data-icon="sync"></span> Back Up All Now</button>
-              <button type="button" class="btn btn-ghost btn-sm" id="toggleGdriveConfigBtn">Configure</button>
-            </div>
-            <p class="gdrive-progress-text hidden" id="gdriveBackupProgress"></p>
           </div>
           <div class="danger-zone">
             <button type="button" class="btn btn-danger-outline btn-sm" id="resetDemoBtn">Reset Demo Data</button>
@@ -783,10 +773,10 @@
   <!-- Leaflet JS -->
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
   <!-- App Scripts -->
-  <script src="icons.js?v=16"></script>
-  <script src="db.js?v=16"></script>
-  <script src="sample-data.js?v=16"></script>
-  <script src="custom-map.js?v=16"></script>
-  <script src="app.js?v=16"></script>
+  <script src="icons.js?v=17"></script>
+  <script src="db.js?v=17"></script>
+  <script src="sample-data.js?v=17"></script>
+  <script src="custom-map.js?v=17"></script>
+  <script src="app.js?v=17"></script>
 </body>
 </html>
