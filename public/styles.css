@@ -1070,7 +1070,7 @@ body.xmas-on .xmas-lights {
 
 .custom-map-watermark {
   position: absolute;
-  bottom: 14px;
+  bottom: 48px;
   right: 16px;
   z-index: 400;
   font-size: 0.78rem;
@@ -2000,6 +2000,58 @@ body.xmas-on .xmas-lights {
   margin-bottom: 4px;
 }
 
+.storage-detail-box {
+  margin: 10px 0 12px;
+  padding: 12px 14px;
+  background: var(--surface-warm);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.storage-detail-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 0.84rem;
+}
+
+.storage-detail-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--ink-soft);
+}
+
+.storage-detail-label .ui-icon {
+  color: var(--rose);
+}
+
+.storage-detail-track {
+  height: 6px;
+  min-width: 0;
+  width: 100%;
+  flex: none;
+}
+
+.storage-detail-meta {
+  font-size: 0.78rem;
+  line-height: 1.45;
+}
+
+.progress-fill.is-warn,
+.storage-mini-fill.is-warn {
+  background: var(--gold);
+}
+
+.progress-fill.is-danger,
+.storage-mini-fill.is-danger {
+  background: var(--danger);
+}
+
 .backup-actions {
   display: flex;
   gap: 10px;
@@ -2125,6 +2177,56 @@ body.xmas-on .xmas-lights {
 .empty-state .empty-emoji {
   font-size: 2.5rem;
   margin-bottom: 10px;
+}
+
+.storage-badge {
+  position: fixed;
+  right: 14px;
+  bottom: 12px;
+  z-index: 650;
+  background: rgba(21, 19, 25, 0.84);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 5px 10px;
+  font-size: 0.72rem;
+  color: var(--ink-soft);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  box-shadow: var(--shadow-sm);
+  opacity: 0.86;
+  transition: all 0.2s;
+  max-width: calc(100vw - 24px);
+  white-space: nowrap;
+}
+
+.storage-badge:hover {
+  opacity: 1;
+  border-color: var(--rose);
+  color: var(--ink);
+}
+
+.storage-badge .ui-icon {
+  width: 13px;
+  height: 13px;
+  color: var(--rose);
+}
+
+.storage-mini-track {
+  width: 26px;
+  height: 4px;
+  border-radius: 999px;
+  background: var(--bg-soft);
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+.storage-mini-fill {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, #d87c90, #f0a7b6);
+  border-radius: 999px;
+  transition: width 0.3s ease;
 }
 
 .toast {
@@ -2486,6 +2588,18 @@ body.xmas-on .xmas-lights {
 
   .stop-row {
     grid-template-columns: 1fr;
+  }
+
+  .storage-badge {
+    right: 10px;
+    bottom: calc(70px + env(safe-area-inset-bottom, 0px));
+    padding: 4px 8px;
+    font-size: 0.68rem;
+    gap: 5px;
+  }
+
+  .storage-mini-track {
+    width: 22px;
   }
 
   .toast {

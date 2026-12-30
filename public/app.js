@@ -19,6 +19,8 @@
   // Cloud sync (direct, no passcode)
   const SYNC_META_KEY = 'couple_memory_sync_meta_v1';
   const MIN_PUSH_INTERVAL_MS = 1150;
+  const KV_STORAGE_LIMIT_BYTES = 1024 * 1024 * 1024;
+  const FALLBACK_CLOUD_PHOTO_BYTES = 306039;
   const SAMPLE_PLACE_IDS = new Set(['p-jiufen', 'p-tamsui', 'p-tainan', 'p-yilan', 'p-alishan']);
   let cloudEnabled = false;
   let cloudPhotoStorage = false;
@@ -285,12 +287,14 @@
     const { blob } = await window.CoupleDB.compressImageToBlob(file);
     if (cloudEnabled && cloudPhotoStorage) {
       try {
-        return await uploadBlobToCloud(photoId, blob);
+        const url = await uploadBlobToCloud(photoId, blob);
+        return { url, bytes: blob.size };
       } catch (err) {
         console.warn('Direct photo upload failed, falling back to local inline storage:', err);
       }
     }
-    return await window.CoupleDB.blobToDataUrl(blob);
+    const url = await window.CoupleDB.blobToDataUrl(blob);
+    return { url, bytes: blob.size };
   }
 
   function sanitizePhotoId(raw, fallbackPrefix) {
@@ -351,6 +355,8 @@
           const url = await uploadBlobToCloud(entry.id, blob);
           entry.targets.forEach((t) => {
             t.obj[t.field] = url;
+            if (t.field === 'dataUrl') t.obj.bytes = blob.size;
+            if (t.field === 'coverUrl') t.obj.coverBytes = blob.size;
           });
           done++;
           if (onProgress) onProgress(done, total);
@@ -739,6 +745,105 @@
     renderCalendar();
   }
 
+  function formatStorageBytes(bytes) {
+    const val = Math.max(0, Number(bytes) || 0);
+    if (val >= 1024 * 1024 * 1024) {
+      return `${(val / (1024 * 1024 * 1024)).toFixed(2)} GB`;
+    }
+    if (val >= 1024 * 1024) {
+      return `${(val / (1024 * 1024)).toFixed(1)} MB`;
+    }
+    if (val >= 1024) {
+      return `${Math.round(val / 1024)} KB`;
+    }
+    return `${Math.round(val)} B`;
+  }
+
+  function computeStorageUsage() {
+    const st = state || {};
+    const stateBytes = new Blob([JSON.stringify(st)]).size;
+    const seenCloudIds = new Set();
+    let cloudPhotoBytes = 0;
+    let inlinePhotoBytes = 0;
+
+    (st.photos || []).forEach((ph) => {
+      if (!ph) return;
+      const cid = extractCloudPhotoId(ph.dataUrl);
+      if (cid) {
+        if (!seenCloudIds.has(cid)) {
+          seenCloudIds.add(cid);
+          cloudPhotoBytes += typeof ph.bytes === 'number' && ph.bytes > 0 ? ph.bytes : FALLBACK_CLOUD_PHOTO_BYTES;
+        }
+      } else if (isOffloadableDataUrl(ph.dataUrl)) {
+        inlinePhotoBytes += typeof ph.bytes === 'number' && ph.bytes > 0 ? ph.bytes : ph.dataUrl.length;
+      }
+    });
+
+    (st.trips || []).forEach((tr) => {
+      if (!tr) return;
+      const cid = extractCloudPhotoId(tr.coverUrl);
+      if (cid && !seenCloudIds.has(cid)) {
+        seenCloudIds.add(cid);
+        cloudPhotoBytes += typeof tr.coverBytes === 'number' && tr.coverBytes > 0 ? tr.coverBytes : FALLBACK_CLOUD_PHOTO_BYTES;
+      }
+    });
+
+    const usedBytes = stateBytes + cloudPhotoBytes;
+    const pct = Math.min(100, (usedBytes / KV_STORAGE_LIMIT_BYTES) * 100);
+    const photoCount = (st.photos || []).length;
+    const totalPhotoBytes = cloudPhotoBytes + inlinePhotoBytes;
+    const avgPhotoBytes = photoCount > 0 && totalPhotoBytes > 0 ? totalPhotoBytes / photoCount : 300 * 1024;
+    const estRemainingPhotos = Math.floor(Math.max(0, KV_STORAGE_LIMIT_BYTES - usedBytes) / avgPhotoBytes);
+
+    return {
+      usedBytes,
+      stateBytes,
+      cloudPhotoBytes,
+      pct,
+      photoCount,
+      estRemainingPhotos,
+      limitBytes: KV_STORAGE_LIMIT_BYTES,
+    };
+  }
+
+  function updateStorageIndicator() {
+    const usage = computeStorageUsage();
+    const usedText = formatStorageBytes(usage.usedBytes);
+    const pctStr = usage.pct >= 10 ? usage.pct.toFixed(0) : usage.pct.toFixed(1);
+    const barWidth = `${Math.max(usage.usedBytes > 0 ? 4 : 0, usage.pct).toFixed(1)}%`;
+    const levelClass = usage.pct >= 90 ? 'is-danger' : usage.pct >= 70 ? 'is-warn' : '';
+
+    const badgeText = $('#storageBadgeText');
+    if (badgeText) badgeText.textContent = `${usedText} / 1 GB`;
+
+    const miniFill = $('#storageMiniFill');
+    if (miniFill) {
+      miniFill.style.width = barWidth;
+      miniFill.classList.remove('is-warn', 'is-danger');
+      if (levelClass) miniFill.classList.add(levelClass);
+    }
+
+    const badge = $('#storageBadge');
+    if (badge) {
+      badge.title = `Cloud Storage: ${usedText} / 1,024 MB (${pctStr}%) · ${usage.photoCount} photos — Click for details & backup`;
+    }
+
+    const detailText = $('#storageDetailText');
+    if (detailText) detailText.textContent = `${usedText} / 1,024 MB (${pctStr}%)`;
+
+    const detailFill = $('#storageDetailFill');
+    if (detailFill) {
+      detailFill.style.width = barWidth;
+      detailFill.classList.remove('is-warn', 'is-danger');
+      if (levelClass) detailFill.classList.add(levelClass);
+    }
+
+    const detailMeta = $('#storageDetailMeta');
+    if (detailMeta) {
+      detailMeta.textContent = `${usage.photoCount} photos · ~${usage.estRemainingPhotos.toLocaleString()} photos left · Export a JSON backup periodically for safekeeping`;
+    }
+  }
+
   function updateHeaderAndCounts() {
     const s = state.settings;
     const names = s.partnerA && s.partnerB ? ` · ${s.partnerA} & ${s.partnerB}` : '';
@@ -751,6 +856,7 @@
     $('#countTodos').textContent = state.todos.filter((t) => !t.done).length;
     const calCountEl = $('#countCalendar');
     if (calCountEl) calCountEl.textContent = (state.events || []).length;
+    updateStorageIndicator();
   }
 
   function populatePlaceSelects() {
@@ -1437,10 +1543,11 @@
       for (const file of files) {
         try {
           const photoId = uid('ph');
-          const dataUrl = await processAndStorePhotoFile(file, photoId);
+          const { url: dataUrl, bytes } = await processAndStorePhotoFile(file, photoId);
           state.photos.unshift({
             id: photoId,
             dataUrl,
+            bytes,
             caption: placeObj.name,
             date: placeObj.date || todayStr(),
             category: placeObj.category === '咖啡廳' || placeObj.category === '夜景' ? '約會' : placeObj.category || '旅行',
@@ -1635,10 +1742,13 @@
 
     try {
       let coverUrl = existing?.coverUrl || '';
+      let coverBytes = existing?.coverBytes || 0;
       const coverFile = $('#tripCoverInput').files?.[0];
       if (coverFile) {
         try {
-          coverUrl = await processAndStorePhotoFile(coverFile, uid('cov'));
+          const stored = await processAndStorePhotoFile(coverFile, uid('cov'));
+          coverUrl = stored.url;
+          coverBytes = stored.bytes || 0;
         } catch (err) {
           console.warn(err);
         }
@@ -1648,6 +1758,7 @@
             const ph = getPhotosByPlaceId(s.placeId)[0];
             if (ph) {
               coverUrl = ph.dataUrl;
+              coverBytes = ph.bytes || 0;
               break;
             }
           }
@@ -1662,6 +1773,7 @@
         mood: $('#tripMood').value.trim(),
         summary: $('#tripSummary').value.trim(),
         coverUrl,
+        ...(coverBytes > 0 ? { coverBytes } : {}),
         stops,
       };
 
@@ -1764,10 +1876,11 @@
       for (const file of files) {
         try {
           const photoId = uid('ph');
-          const dataUrl = await processAndStorePhotoFile(file, photoId);
+          const { url: dataUrl, bytes } = await processAndStorePhotoFile(file, photoId);
           state.photos.unshift({
             id: photoId,
             dataUrl,
+            bytes,
             caption: caption || file.name.replace(/\.[^.]+$/, ''),
             date,
             category,
@@ -2433,6 +2546,7 @@
     $('#settingPartnerA').value = s.partnerA || '';
     $('#settingPartnerB').value = s.partnerB || '';
     $('#settingAnniversary').value = s.anniversary || '';
+    updateStorageIndicator();
     openModal('settingsModal');
   }
 
@@ -2616,6 +2730,7 @@
     $('#openAnniversaryBtn').addEventListener('click', openAnniversaryModal);
     $('#brandBtn').addEventListener('click', openAnniversaryModal);
     $('#openSettingsBtn').addEventListener('click', openSettingsModal);
+    $('#storageBadge')?.addEventListener('click', openSettingsModal);
     $('#settingsForm').addEventListener('submit', handleSettingsSubmit);
     $('#exportDataBtn').addEventListener('click', exportBackup);
     $('#importDataInput').addEventListener('change', (e) => {

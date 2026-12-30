@@ -15,7 +15,7 @@
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" />
 
   <!-- App CSS -->
-  <link rel="stylesheet" href="styles.css?v=14" />
+  <link rel="stylesheet" href="styles.css?v=15" />
 </head>
 <body class="xmas-on">
   <!-- Christmas Snowfall Overlay -->
@@ -597,6 +597,16 @@
         <div class="backup-section">
           <h4>Backup &amp; Restore</h4>
           <p class="muted-text">Export a full JSON snapshot anytime, or restore from a previous backup.</p>
+          <div id="storageDetailBox" class="storage-detail-box">
+            <div class="storage-detail-top">
+              <span class="storage-detail-label"><span data-icon="cloud"></span> Cloud Storage</span>
+              <strong id="storageDetailText">— / 1 GB</strong>
+            </div>
+            <div class="progress-track storage-detail-track">
+              <div id="storageDetailFill" class="progress-fill" style="width:0%"></div>
+            </div>
+            <p class="muted-text storage-detail-meta" id="storageDetailMeta">Calculating usage...</p>
+          </div>
           <div class="backup-actions">
             <button type="button" class="btn btn-secondary" id="exportDataBtn"><span data-icon="download"></span> Export Backup (.json)</button>
             <label class="btn btn-secondary file-btn">
@@ -736,16 +746,25 @@
     <button class="lightbox-nav lightbox-next" id="lightboxNext" aria-label="Next">›</button>
   </div>
 
+  <!-- Corner Storage Usage Indicator -->
+  <button type="button" id="storageBadge" class="storage-badge" title="Cloud storage usage — click for details &amp; backup">
+    <span data-icon="cloud"></span>
+    <span class="storage-mini-track" aria-hidden="true">
+      <span id="storageMiniFill" class="storage-mini-fill" style="width:0%"></span>
+    </span>
+    <span id="storageBadgeText">— / 1 GB</span>
+  </button>
+
   <!-- Toast Notification -->
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
   <!-- Leaflet JS -->
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
   <!-- App Scripts -->
-  <script src="icons.js?v=14"></script>
-  <script src="db.js?v=14"></script>
-  <script src="sample-data.js?v=14"></script>
-  <script src="custom-map.js?v=14"></script>
-  <script src="app.js?v=14"></script>
+  <script src="icons.js?v=15"></script>
+  <script src="db.js?v=15"></script>
+  <script src="sample-data.js?v=15"></script>
+  <script src="custom-map.js?v=15"></script>
+  <script src="app.js?v=15"></script>
 </body>
 </html>

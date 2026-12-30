@@ -138,7 +138,7 @@ async function handlePhoto(request, env, url) {
     if (bytes.byteLength > MAX_PHOTO_BYTES) {
       return jsonResponse({ error: "Photo exceeds 15 MB limit" }, 413);
     }
-    await env.COUPLE_KV.put(key, bytes, { metadata: { contentType } });
+    await env.COUPLE_KV.put(key, bytes, { metadata: { contentType, bytes: bytes.byteLength } });
     return jsonResponse({ ok: true, id, url: `/api/photo/${id}`, bytes: bytes.byteLength });
   }
 
